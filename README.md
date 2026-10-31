@@ -23,7 +23,15 @@ This repository contains our source and artwork. BasSDK remains a separate Unity
 
 Copy `Tools/local.settings.example.json` to `Tools/local.settings.json` and set local installation paths. The local file is ignored by Git.
 
-No scene generator, deployment command or mod build exists yet. The next milestone is a basic bridge and pit that loads in the game, followed by combat, falls and lighting checks before detailed artwork.
+Prototype 0.1.0 includes a 20m bridge, 4.4m fighting surface, 14m pit, three columns, starting-platform item and wave books, three enemy spawn points, moonlight and lethal fall zones. Spikes are visual placeholders; physical impalement, guardian sculptures, detailed masonry, clouds and final lighting are future work.
+
+## Build and test
+
+With the SDK open, run `Tools/Build-Prototype.ps1 -PrepareOnly`, then in Unity use **Assets > Refresh** and **The Pit > Build Prototype**. With Unity closed, run `Tools/Build-Prototype.ps1` for a background build. Unity licensing must be available to the launching process.
+
+The generator writes the scene and assets to the SDK's `Assets/Personal/ThePit/Generated` directory and packages the mod using the official SDK builder. It validates missing scripts/materials and an end-to-end AI path before packaging. A generated snapshot lives in `Source/Unity/Generated`; edit the generator rather than manually editing that snapshot. No custom runtime DLL is required.
+
+Build output is `Builds/ThePitPrototype`. Close the game and run `Tools/Install-Prototype.ps1` to copy it into the configured game's Mods folder. See `TESTING.md` for manual installation and headset checks. A successful SDK build does not establish in-game compatibility or VR performance; these remain playtest checks.
 
 ## Version control
 

@@ -1,0 +1,47 @@
+{
+  "$type": "ThunderRoad.LevelData, ThunderRoad",
+  "id": "ThePitPrototype",
+  "sensitiveContent": "None",
+  "sensitiveFilterBehaviour": "Discard",
+  "version": 3,
+  "groupPath": "Modded Arenas",
+  "name": "The Pit - Prototype",
+  "description": "A moonlit bridge above a spike pit. Prototype: test scale, duels and falls. Books are on the starting platform.",
+  "descriptionLocalizationId": "",
+  "sceneAddress": "MaxP0wers.ThePit.Level.Prototype",
+  "sceneVariants": null,
+  "showOnlyDevMode": false,
+  "showInLevelSelection": true,
+  "worldMapId": "Eraden",
+  "worldMapTravelAudioContainerAddress": "Bas.AudioGroup.Dungeon.Start",
+  "mapLocationIndex": 90,
+  "showOnMap": true,
+  "hideOnAndroid": false,
+  "mapLocationIconAddress": "Bas.Icon.Location.Arena",
+  "mapLocationIconHoverAddress": "Bas.Icon.Location.Arena_Highlight",
+  "mapPreviewImageAddress": "Bas.Image.Preview.Arena",
+  "modes": [
+    {
+      "$type": "ThunderRoad.LevelData+Mode, ThunderRoad",
+      "name": "Sandbox",
+      "displayName": "Sandbox",
+      "description": "SandboxDescription",
+      "allowGameModes": [
+        "Sandbox"
+      ],
+      "mapOrder": 0,
+      "playerDeathAction": "AskReload",
+      "modules": [
+        {
+          "$type": "ThunderRoad.LevelModuleCleaner, ThunderRoad",
+          "cleanerRate": 5.0
+        }
+      ],
+      "availableOptions": []
+    }
+  ],
+  "customCameras": [],
+  "throwableRefType": "Item",
+  "improvisedThrowableID": "",
+  "HasSceneVariants": false
+}
