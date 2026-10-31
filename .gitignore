@@ -1,0 +1,27 @@
+# Local machine configuration
+/Tools/local.settings.json
+
+# Generated outputs and scratch files
+/Builds/
+/work/
+/Temp/
+/Logs/
+
+# Unity generated data (if generated within this repository)
+/[Ll]ibrary/
+/[Oo]bj/
+/[Uu]ser[Ss]ettings/
+.vs/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.user
+
+# Blender backup files
+*.blend1
+*.blend2
+
+# Operating system files
+Thumbs.db
+.DS_Store

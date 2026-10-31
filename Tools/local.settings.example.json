@@ -1,0 +1,7 @@
+{
+  "sdkPath": "C:/path/to/BasSDK",
+  "unityEditorPath": "C:/Program Files/Unity/Hub/Editor/2021.3.38f1/Editor/Unity.exe",
+  "blenderPath": "C:/path/to/blender.exe",
+  "gamePath": "C:/path/to/Blade & Sorcery",
+  "sdkRevision": ""
+}
