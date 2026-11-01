@@ -1,22 +1,23 @@
-# Prototype 0.1.0 build record
+# Prototype 0.7.0 build record
 
-Built October 31, 2026 using Unity 2021.3.38f1 and BasSDK commit `6399bc9ab04a31b29faebef41aa88a611d40273c`.
+Built November 1, 2026 with Unity 2021.3.38f1 and BasSDK revision 6399bc9ab04a31b29faebef41aa88a611d40273c.
 
-Verified in the SDK editor:
+## Root cause and correction
 
-- Generator compiled successfully against the installed SDK.
-- One Level component and one player spawner.
-- Three enemy spawn positions connected to the wave book.
-- Complete navigation path between the two end platforms (153 navmesh vertices).
-- No missing scripts or materials, and no cameras left in the saved scene.
-- Overview and player-height preview images inspected.
-- Official SDK Windows bundle build completed successfully.
-- Package catalog references resolve to the shipped scene bundle and native game bundles; no machine-specific asset paths in the runtime bundle locations.
-- Both PowerShell tools passed syntax checks; source synchronization ran successfully.
-- Final ZIP layout checked, including the manifest directly inside ThePitPrototype.
+The 0.6 playtest still had NPC/player pass-through. Its preserved work/v0.6-player.log reports active initialized hazard handlers but no HAZARD_CONTACT records. Inspection of ProjectSettings/DynamicsManager.asset shows the PhysicObject layer excludes all relevant character layers. The generator incorrectly used that layer for blade colliders. Shape raycasts had passed while bypassing object-to-object collision filtering.
 
-Package content is approximately 7.2 MB before ZIP compression. Source snapshot and artwork are tracked separately from build output.
+All 2,241 hazard mesh colliders now use Default. No global collision matrix changes were made. The runtime module logs actual in-game layer-pair settings per hazard group. Existing native piercing/cutting setup, 28m bridge, equal spans, half walls, katana geometry and fallback zone are retained.
 
-Not yet verified: actual game loading, item/wave UI behavior in game, enemy combat, player/NPC falls, VR performance and comfort. Game-folder write access was not granted, so installation is manual using TESTING.md.
+## Dynamic regression
 
-Unity remains open with the generated scene. The normal SDK builder modifies Addressables settings and schemas inside the SDK checkout; these were not committed to Warpfrog's repository. Two pre-existing SDK modifications (a prototype FBX metadata file and Polybrush settings) were left intact.
+Source/Unity/Editor/PitHazardCollisionRegression.cs simulates the actual katana collision mesh against moving sphere proxies. Old PhysicObject versus Ragdoll produces zero velocity change. Default versus each of Ragdoll, Avatar, NPC and PlayerLocomotion produces a collision response (approximately 1.94m/s velocity change from the initial 2m/s fall). The test checks the old failure and four corrected cases, rather than relying on raycasts.
+
+The editor scene must contain no pre-existing dynamic bodies. All map bodies are kinematic. The test uses temporary bodies far above the map, runs 120 steps at 1/120s, deletes them and restores Physics.autoSimulation. Results are in work/hazard-collision-regression.json. It does not test native game damage, joints or high-speed ragdoll behavior.
+
+The builder also rejects any hazard layer that ignores a character category. Runtime HAZARD_LAYER logs verify the actual game settings after initialization, without altering global rules.
+
+## Verification and limits
+
+Official SDK Windows build, runtime compilation, dynamic collision regression, all blade shape/layer checks, navigation, floor samples, walking capsule and desktop fog regression pass. Temporary regression objects are absent from the packaged scene. The packaged DLL matches the current runtime source build and has no editor assembly references.
+
+Damage, native penetration, corpse retention and performance still require a headset test. Physical contact is the first behavior to confirm. No game-directory installation or Git commit was performed. Unity remains open.

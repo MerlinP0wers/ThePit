@@ -6,7 +6,7 @@
   "version": 3,
   "groupPath": "Modded Arenas",
   "name": "The Pit - Prototype",
-  "description": "A moonlit bridge above a spike pit. Prototype: test scale, duels and falls. Books are on the starting platform.",
+  "description": "Daylight evaluation: 3m bridge, dense spikes and experimental impalement. Books are on the starting platform.",
   "descriptionLocalizationId": "",
   "sceneAddress": "MaxP0wers.ThePit.Level.Prototype",
   "sceneVariants": null,
@@ -35,6 +35,9 @@
         {
           "$type": "ThunderRoad.LevelModuleCleaner, ThunderRoad",
           "cleanerRate": 5.0
+        },
+        {
+          "$type": "ThePit.PitLightingModule, ThePit.Runtime"
         }
       ],
       "availableOptions": []

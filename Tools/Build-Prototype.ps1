@@ -4,6 +4,7 @@ $repoPath = Split-Path -Parent $PSScriptRoot
 $settingsPath = Join-Path $PSScriptRoot 'local.settings.json'
 if (!(Test-Path -LiteralPath $settingsPath)) { throw 'Copy local.settings.example.json to local.settings.json and set the SDK and editor paths first.' }
 $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+& (Join-Path $PSScriptRoot 'Build-Runtime.ps1')
 $sdkPath = (Resolve-Path -LiteralPath $settings.sdkPath).Path
 if (!(Test-Path -LiteralPath (Join-Path $sdkPath 'ProjectSettings/ProjectVersion.txt'))) { throw 'The configured folder is not a Unity project.' }
 $required = Get-Content -LiteralPath (Join-Path $sdkPath 'ProjectSettings/ProjectVersion.txt') -Raw
