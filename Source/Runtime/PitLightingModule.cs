@@ -6,6 +6,8 @@ using ThunderRoad;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace ThePit
 {
@@ -13,6 +15,10 @@ namespace ThePit
     // then enforces valid distant linear fog after level initialization finishes.
     public sealed class PitLightingModule : LevelModule
     {
+        public string planetTextureAddress;
+        public string cloudTextureAddress;
+        Material originalSky, ownedSky;
+        AsyncOperationHandle<Texture2D> planetHandle, cloudHandle;
         bool originalFog;
         FogMode originalFogMode;
         Color originalFogColor;
@@ -27,11 +33,43 @@ namespace ThePit
         {
             stage = 1;
             nextSample = Time.unscaledTime + 1;
-            yield break;
+            yield return null;
+            if(ownedSky!=null) yield break;
+            originalSky=RenderSettings.skybox;
+            if(originalSky==null || originalSky.shader.name!="ThePit/Prototype Night Sky") yield break;
+            ownedSky=new Material(originalSky);
+            RenderSettings.skybox=ownedSky;
+            if(!string.IsNullOrEmpty(planetTextureAddress))
+            {
+                planetHandle=Addressables.LoadAssetAsync<Texture2D>(planetTextureAddress);
+                yield return planetHandle;
+                if(ownedSky==null) yield break;
+                if(planetHandle.Status==AsyncOperationStatus.Succeeded)
+                {
+                    ownedSky.SetTexture("_PlanetTex",planetHandle.Result);ownedSky.SetFloat("_NativePlanet",1);
+                    Debug.Log("TPLIGHT SKY planet loaded: "+planetTextureAddress);
+                }
+                else Debug.LogWarning("TPLIGHT SKY native planet unavailable; using fallback disc");
+            }
+            if(!string.IsNullOrEmpty(cloudTextureAddress))
+            {
+                cloudHandle=Addressables.LoadAssetAsync<Texture2D>(cloudTextureAddress);
+                yield return cloudHandle;
+                if(ownedSky==null) yield break;
+                if(cloudHandle.Status==AsyncOperationStatus.Succeeded)
+                {
+                    ownedSky.SetTexture("_CloudTex",cloudHandle.Result);ownedSky.SetFloat("_NativeClouds",1);
+                    Debug.Log("TPLIGHT SKY clouds loaded: "+cloudTextureAddress);
+                }
+                else Debug.LogWarning("TPLIGHT SKY native cloud mask unavailable; clouds omitted");
+            }
         }
 
         public override void Update()
         {
+            // A delayed lighting-preset application may reassign the original
+            // material. Retain this level's clone with its loaded native textures.
+            if(ownedSky!=null && RenderSettings.skybox==originalSky) RenderSettings.skybox=ownedSky;
             if (stage == 0 || Time.unscaledTime < nextSample) return;
             if (stage == 1)
             {
@@ -63,8 +101,8 @@ namespace ThePit
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = 500;
             RenderSettings.fogEndDistance = 1000;
-            RenderSettings.fogColor = new Color(.72f, .81f, .95f, 1);
-            Debug.Log("TPLIGHT v0.6 distant linear fog enabled (500–1000m); scene lights retained; bridge width=3m");
+            RenderSettings.fogColor = new Color(.012f, .018f, .045f, 1);
+            Debug.Log("TPLIGHT v0.12 lower-level night fog guard enabled (500–1000m); scene moonlight retained; bridge width=3m");
         }
 
         void InitializeHazards()
@@ -160,6 +198,13 @@ namespace ThePit
 
         public override void OnUnload()
         {
+            if(ownedSky!=null)
+            {
+                if(RenderSettings.skybox==ownedSky) RenderSettings.skybox=originalSky;
+                UnityEngine.Object.Destroy(ownedSky);ownedSky=null;
+            }
+            if(planetHandle.IsValid()) Addressables.Release(planetHandle);
+            if(cloudHandle.IsValid()) Addressables.Release(cloudHandle);
             foreach (var handler in hazardHandlers)
                 if (handler != null) handler.OnCollisionStartEvent -= OnHazardContact;
             hazardHandlers.Clear();

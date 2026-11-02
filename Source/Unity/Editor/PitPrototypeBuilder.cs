@@ -16,13 +16,13 @@ using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 // Editor-only generator: the shipped scene uses native ThunderRoad components.
-public static class PitPrototypeBuilder
+public static partial class PitPrototypeBuilder
 {
     const string Root = "Assets/Personal/ThePit";
     const string ScenePath = Root + "/Generated/PitPrototype.unity";
     const string SceneAddress = "MaxP0wers.ThePit.Level.Prototype";
     const string ModFolder = "ThePitPrototype";
-    const string Version = "0.7.0";
+    const string Version = "0.12.0";
     const float BridgeWidth = 3f;
     const float SpikeSpacing = 2f / 3f;
     static Transform architecture;
@@ -65,7 +65,9 @@ public static class PitPrototypeBuilder
             Directory.CreateDirectory(Root + "/Generated");
             AssetDatabase.Refresh();
             Debug.Log("THEPIT: generating scene");
+            PitNightAtmosphere.ResolveNativeAssets(source);
             GenerateScene();
+            PitNightAtmosphere.ReleasePreviewAssets();
             PitFogRegression.Run(source);
             Debug.Log("THEPIT: preparing catalogs and addressables");
             AssetBundleGroup bundle = ConfigureBundle();
@@ -94,6 +96,7 @@ public static class PitPrototypeBuilder
         }
         catch (Exception e)
         {
+            PitNightAtmosphere.ReleasePreviewAssets();
             Debug.LogException(e);
             if (Application.isBatchMode) EditorApplication.Exit(1);
             throw;
@@ -107,6 +110,7 @@ public static class PitPrototypeBuilder
         spikeMesh = null;
         closedSpikeMesh = null;
         collisionBladeMeshes.Clear();
+        expectedBladeCount = 0;
         scene.name = "The Pit Prototype";
         var level = new GameObject("Level - The Pit").AddComponent<Level>();
         level.customReferences = new List<Level.CustomReference>();
@@ -156,27 +160,11 @@ public static class PitPrototypeBuilder
         deck.transform.position = new Vector3(0, -.5f, 0);
         deck.GetComponent<BoxCollider>().size = new Vector3(28, 1, BridgeWidth);
         deck.GetComponent<BoxCollider>().sharedMaterial = stonePhysics;
-        foreach (float x in new[] { -18f, 18f })
-        {
-            Cube("End platform", new Vector3(x, -.6f, 0), new Vector3(8, 1.2f, 9), stone);
-            Cube("End tower", new Vector3(x, -7.6f, 0), new Vector3(8, 12.8f, 9), trim);
-            float outside = x < 0 ? -22.25f : 22.25f;
-            Cube("End retaining wall", new Vector3(outside, 1.2f, 0), new Vector3(.5f, 2.4f, 9), stone);
-            float bridgeEdge = x < 0 ? -14.25f : 14.25f;
-            foreach (float side in new[] { -1f, 1f })
-                Cube("Bridge entrance half wall", new Vector3(bridgeEdge, .6f, side * 2.875f),
-                    new Vector3(.5f, 1.2f, 2.75f), stone);
-            foreach (float z in new[] { -4.25f, 4.25f })
-            {
-                Cube("Platform parapet", new Vector3(x, .6f, z), new Vector3(8, 1.2f, .5f), stone);
-                Cube("Guardian pedestal", new Vector3(x < 0 ? -14.7f : 14.7f, .55f, z), new Vector3(1.2f, 1.1f, 1.2f), trim);
-                Cube("Obelisk base", new Vector3(x < 0 ? -20.6f : 20.6f, 1.1f, z), new Vector3(.8f, 2.2f, .8f), stone);
-            }
-        }
+        BuildLowerArchitecture();
         var physicalRoots = new List<Transform>();
         foreach (float x in new[] { -7f, 0f, 7f })
         {
-            Cylinder("Column shaft", new Vector3(x, -7.35f, 0), .8f, 12.7f, stone);
+            BuildColumnArch(x);
             Cylinder("Column capital", new Vector3(x, -1.1f, 0), 1.65f, .6f, trim);
             Cylinder("Column collar", new Vector3(x, -1.55f, 0), 1.15f, .4f, stone);
             var supportGroup = CreatePiercingGroup("Support blade hazards " + x);
@@ -208,21 +196,18 @@ public static class PitPrototypeBuilder
             visual.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
             visual.GetComponent<MeshRenderer>().sharedMaterial = iron;
         }
-        Cube("Pit floor", new Vector3(0, -14.3f, 0), new Vector3(50, .6f, 30), trim);
-        // Distant wall courses frame the drop without blocking the view of the sky.
-        for (int row = 0; row < 7; row++)
-            Cube("Pit rear masonry course", new Vector3(0, -13 + row * 1.6f, 12), new Vector3(50, 1.52f, 1.5f), stone);
         var floorGroups = new Dictionary<Vector2Int, ColliderGroup>();
         // Triple linear density along both axes; batch decorative spikes into one mesh.
         var decorative = new List<CombineInstance>();
-        for (int ix = -31; ix <= 31; ix++) for (int iz = -15; iz <= 15; iz++)
+        for (int ix = -31; ix <= 31; ix++) for (int iz = -23; iz <= 23; iz++)
         {
             Vector3 p = new Vector3(ix * SpikeSpacing, -14, iz * SpikeSpacing);
+            if (LowerSafeArea(p)) continue;
             var spike = Spike(p, Vector3.up, 1.4f);
             decorative.Add(new CombineInstance { mesh = spikeMesh, transform = spike.transform.localToWorldMatrix });
             // All visible floor blades are physical. Small compound bodies avoid
             // scanning thousands of damagers for a single ragdoll contact.
-            var cell = new Vector2Int((ix + 31) / 9, (iz + 15) / 7);
+            var cell = new Vector2Int((ix + 31) / 9, (iz + 23) / 7);
             if (!floorGroups.TryGetValue(cell, out var group))
             {
                 group = CreatePiercingGroup("Pit blade hazards " + cell);
@@ -240,13 +225,15 @@ public static class PitPrototypeBuilder
         bed.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(Root + "/Generated/DenseSpikeBed.asset");
         bed.GetComponent<MeshRenderer>().sharedMaterial = iron;
 
-        var hazard = new GameObject("Pit lethal fall zone");
+        AddArenaHazards(physicalRoots);
+        // The pit floor is playable. Only the below-world catch remains.
+        var hazard = new GameObject("Below-world cleanup");
         int zoneLayer = LayerMask.NameToLayer("Zone");
         hazard.layer = zoneLayer < 0 ? 0 : zoneLayer;
         // Let the body contact spike tips first; catch missed impacts close to the floor.
-        hazard.transform.position = new Vector3(0, -14.2f, 0);
+        hazard.transform.position = new Vector3(0, -40, 0);
         var trigger = hazard.AddComponent<BoxCollider>();
-        trigger.size = new Vector3(53, 1, 34);
+        trigger.size = new Vector3(300, 10, 300);
         trigger.isTrigger = true;
         var zone = hazard.AddComponent<Zone>();
         zone.killPlayer = true;
@@ -254,12 +241,6 @@ public static class PitPrototypeBuilder
         zone.despawnItem = true;
         zone.despawnNPC = true;
         zone.despawnDelay = 30;
-        // Secondary catch below the entire scene for objects that bypass the pit.
-        var fallback = Object.Instantiate(hazard);
-        fallback.name = "Below-world cleanup";
-        fallback.transform.position = new Vector3(0, -40, 0);
-        fallback.GetComponent<BoxCollider>().size = new Vector3(300, 10, 300);
-
         foreach (Transform t in architecture.GetComponentsInChildren<Transform>())
             GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.NavigationStatic | StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.OccluderStatic);
         foreach (MeshRenderer renderer in architecture.GetComponentsInChildren<MeshRenderer>())
@@ -267,15 +248,22 @@ public static class PitPrototypeBuilder
                 && !renderer.name.Contains("fascia") && renderer.name != "Iron spike collar")
                 GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, GameObjectUtility.GetStaticEditorFlags(renderer.gameObject) | StaticEditorFlags.ContributeGI);
         foreach (var root in physicalRoots)
+            root.gameObject.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
+        foreach (var root in physicalRoots)
             foreach (Transform t in root.GetComponentsInChildren<Transform>())
                 GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
         AssetDatabase.SaveAssets();
         ConfigureBooksAndWaves();
+        ConfigureLowerBooks();
         ConfigureLighting();
+        ConfigureLowerLights();
+        PitNightAtmosphere.CreateMountains(Root, architecture);
         var surface = new GameObject("Navigation").AddComponent<NavMeshSurface>();
         surface.collectObjects = CollectObjects.Volume;
-        surface.center = new Vector3(0, .5f, 0);
-        surface.size = new Vector3(47, 5, 12);
+        surface.center = new Vector3(7, -7, 0);
+        surface.size = new Vector3(84, 25, 23);
+        surface.overrideVoxelSize = true;
+        surface.voxelSize = .035f;
         surface.layerMask = 1 << 0;
         surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
         Physics.SyncTransforms();
@@ -294,15 +282,32 @@ public static class PitPrototypeBuilder
         Debug.Log("THEPIT nav samples: " + startFound + " " + startHit.position + " / " + endFound + " " + endHit.position);
         if (!startFound || !endFound || !NavMesh.CalculatePath(startHit.position, endHit.position, NavMesh.AllAreas, path)
             || path.status != NavMeshPathStatus.PathComplete) throw new Exception("AI cannot navigate across the bridge.");
+        ValidateLowerRoutes();
         EditorSceneManager.SaveScene(scene, ScenePath);
         BakeDaylight();
         ValidateScene();
         PitHazardCollisionRegression.Run(source);
-        RenderPreview(new Vector3(-33, 12, -36), new Vector3(0, -3, 0), "overview.png");
+        RenderPreview(new Vector3(0, 12, -16), new Vector3(0, -1, 0), "overview.png");
         RenderPreview(new Vector3(-16, 1.75f, -1), new Vector3(6, .4f, 0), "player-view.png");
         RenderPreview(new Vector3(-18, 2.7f, -2.8f), new Vector3(-18, 1.6f, 2.5f), "books.png");
         RenderPreview(new Vector3(-3, -3.6f, -7), new Vector3(0, -6, 0), "support-blades.png");
+        RenderPreview(new Vector3(0, 5, -16), new Vector3(4, 5, 0), "night-atmosphere.png");
+        RenderPreview(new Vector3(-12.5f, -12.3f, 0), new Vector3(13, -12.5f, 0), "lower-corridor.png");
+        RenderPreview(new Vector3(39.6f, -13.9f, -2.8f), new Vector3(44, -13.7f, 1), "underground-arena.png");
+        RenderPreview(new Vector3(-25.35f, 1.65f, 0), new Vector3(-25.35f, -.1f, -3.15f), "staircase.png");
         EditorSceneManager.SaveScene(scene, ScenePath);
+        RenderPreview(new Vector3(-18,1.65f,.6f),new Vector3(-24,1.4f,0),"mountain-entrance.png");
+        RenderPreview(new Vector3(-18,-1.85f,-1),new Vector3(-8,-2.2f,0),"upper-window.png");
+        RenderPreview(new Vector3(-18,-12.35f,-2),new Vector3(-14,-12.6f,0),"lower-landing.png");
+        RenderPreview(new Vector3(-3,-11.8f,-4),new Vector3(0,-12,0),"column-base.png");
+        RenderPreview(new Vector3(0,4,-15),new Vector3(-20,-2,-9),"terrain-join.png");
+        RenderPreview(new Vector3(-28,.5f,0),new Vector3(-28,-14,0),"open-stairwell.png");
+        RenderPreview(new Vector3(28,-14.85f,0),new Vector3(33,-15,0),"dungeon-underpass.png");
+        RenderPreview(new Vector3(0,1.7f,0),new Vector3(0,100,0),"overhead-moon.png");
+        RenderPreview(new Vector3(-23,-5,-9),new Vector3(-18,-7,0),"buttress-floor-bands.png");
+        RenderPreview(new Vector3(-23.8f,-1.9f,-.1f),new Vector3(-25.7f,-3.7f,0),"gallery-threshold.png");
+        RenderPreview(new Vector3(-2.5f,-12.5f,-1),new Vector3(.3f,-12,0),"joined-column-arch.png");
+        RenderPreview(new Vector3(29,-15,.7f),new Vector3(31,-16.2f,1.5f),"ramp-retaining-foot.png");
         Debug.Log("THEPIT: scene validated; navigation path crosses bridge");
     }
 
@@ -338,15 +343,19 @@ public static class PitPrototypeBuilder
 
     static void ConfigureLighting()
     {
-        var skyShader = Shader.Find("ThePit/Prototype Day Sky");
-        if (skyShader == null) throw new Exception("Prototype daylight sky shader is missing.");
-        var sky = MakeMaterial("DaySky", skyShader, Color.white, 0);
+        var skyShader = Shader.Find("ThePit/Prototype Night Sky");
+        if (skyShader == null) throw new Exception("Prototype night sky shader is missing.");
+        var sky = MakeMaterial("NightSky", skyShader, Color.white, 0);
+        sky.SetVector("_MoonDirection", PitNightAtmosphere.MoonDirection);
+        sky.SetColor("_Zenith", new Color(.012f,.018f,.045f));
+        sky.SetColor("_Horizon", new Color(.10f,.14f,.23f));
+        sky.SetFloat("_MoonBrightness", 2.2f);
         RenderSettings.skybox = sky;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(.72f, .81f, .95f);
-        RenderSettings.ambientEquatorColor = new Color(.60f, .65f, .72f);
-        RenderSettings.ambientGroundColor = new Color(.40f, .38f, .34f);
-        RenderSettings.ambientIntensity = 1.5f;
+        RenderSettings.ambientSkyColor = new Color(.12f, .16f, .30f);
+        RenderSettings.ambientEquatorColor = new Color(.08f, .11f, .18f);
+        RenderSettings.ambientGroundColor = new Color(.05f, .055f, .08f);
+        RenderSettings.ambientIntensity = 1.2f;
         // LitMoss-ASshader forces FOG_LINEAR in player builds. Disabling Unity fog
         // leaves that compiled path active with invalid/no-fog parameters, masking
         // surface colours. Keep valid linear fog well beyond the playable space.
@@ -354,25 +363,35 @@ public static class PitPrototypeBuilder
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogStartDistance = 500;
         RenderSettings.fogEndDistance = 1000;
-        RenderSettings.fogColor = new Color(.72f, .81f, .95f, 1);
-        var main = new GameObject("Daylight sun").AddComponent<Light>();
+        RenderSettings.fogColor = new Color(.012f, .018f, .045f, 1);
+        var main = new GameObject("Moonlight key").AddComponent<Light>();
         main.transform.SetParent(architecture);
         main.type = LightType.Directional;
-        main.color = new Color(1f, .96f, .88f);
-        main.intensity = 2.5f;
+        main.color = new Color(.67f, .76f, 1f);
+        main.intensity = 1.35f;
         main.lightmapBakeType = LightmapBakeType.Mixed;
         main.shadows = LightShadows.Soft;
-        main.shadowStrength = .65f;
-        main.transform.rotation = Quaternion.Euler(52, -35, 0);
+        main.shadowStrength = .5f;
+        main.transform.rotation = Quaternion.LookRotation(-PitNightAtmosphere.MoonDirection, Vector3.forward);
         RenderSettings.sun = main;
-        var fill = new GameObject("Baked daylight fill").AddComponent<Light>();
+        var fill = new GameObject("Baked moonlit sky fill").AddComponent<Light>();
         fill.transform.SetParent(architecture);
         fill.type = LightType.Directional;
-        fill.color = new Color(.80f, .88f, 1f);
-        fill.intensity = 1.1f;
+        fill.color = new Color(.38f, .46f, .70f);
+        fill.intensity = .55f;
         fill.lightmapBakeType = LightmapBakeType.Baked;
         fill.shadows = LightShadows.None;
         fill.transform.rotation = Quaternion.Euler(65, 145, 0);
+        // Soft sky illumination keeps moving fighters readable on the side that
+        // faces away from the moon, without adding another visible light source.
+        var skyFill = new GameObject("Moonlit sky visibility fill").AddComponent<Light>();
+        skyFill.transform.SetParent(architecture);
+        skyFill.type = LightType.Directional;
+        skyFill.color = new Color(.45f, .55f, .8f);
+        skyFill.intensity = .4f;
+        skyFill.lightmapBakeType = LightmapBakeType.Realtime;
+        skyFill.shadows = LightShadows.None;
+        skyFill.transform.rotation = Quaternion.Euler(65,145,0);
         // Two ordinary point lights provide independent real-time fill for fighters.
         foreach (float x in new[] { -7f, 7f })
         {
@@ -380,9 +399,9 @@ public static class PitPrototypeBuilder
             light.transform.SetParent(architecture);
             light.type = LightType.Point;
             light.transform.position = new Vector3(x, 5, 0);
-            light.range = 18;
-            light.intensity = 3;
-            light.color = Color.white;
+            light.range = 22;
+            light.intensity = 1.6f;
+            light.color = new Color(.6f, .7f, 1f);
             light.lightmapBakeType = LightmapBakeType.Realtime;
             light.shadows = LightShadows.None;
         }
@@ -394,7 +413,7 @@ public static class PitPrototypeBuilder
                 foreach (float z in new[] { -2.5f, 0, 2.5f }) points.Add(new Vector3(x, y, z));
         probes.probePositions = points.ToArray();
         var settings = new LightingSettings {
-            name = "PrototypeDaylight", bakedGI = true, realtimeGI = false,
+            name = "PrototypeMoonlight", bakedGI = true, realtimeGI = false,
             lightmapper = LightingSettings.Lightmapper.ProgressiveCPU,
             lightmapResolution = 3, lightmapMaxSize = 1024,
             directSampleCount = 32, indirectSampleCount = 64, environmentSampleCount = 32,
@@ -460,7 +479,7 @@ public static class PitPrototypeBuilder
         }
         bundle.folderName = ModFolder;
         bundle.modName = "The Pit - Prototype";
-        bundle.modDescription = "Edge-up katana hazards, 28m bridge with equal 7m spans, and guarded platform entrances.";
+        bundle.modDescription = "Moonlit Pit with enclosed spiral stairs, a lower spike corridor and a mountain dungeon.";
         bundle.modAuthor = "MaxP0wers";
         bundle.modVersion = Version;
         bundle.addressableAssetGroups = new List<AddressableAssetGroup> { group };
@@ -477,7 +496,7 @@ public static class PitPrototypeBuilder
         JObject catalog = JObject.Parse(File.ReadAllText(path));
         catalog["id"] = "ThePitPrototype";
         catalog["name"] = "The Pit - Prototype";
-        catalog["description"] = "Daylight evaluation: 3m bridge, dense spikes and experimental impalement. Books are on the starting platform.";
+        catalog["description"] = "Moonlit Pit: bridge arena, spiral stairs, traversable spike corridor and underground chamber.";
         catalog["descriptionLocalizationId"] = "";
         catalog["sceneAddress"] = SceneAddress;
         catalog["mapLocationIndex"] = 90;
@@ -486,7 +505,9 @@ public static class PitPrototypeBuilder
         ((JObject)catalog["modes"][0])["modules"] = new JArray(new JObject {
             ["$type"] = "ThunderRoad.LevelModuleCleaner, ThunderRoad", ["cleanerRate"] = 5.0
         }, new JObject {
-            ["$type"] = "ThePit.PitLightingModule, ThePit.Runtime"
+            ["$type"] = "ThePit.PitLightingModule, ThePit.Runtime",
+            ["planetTextureAddress"] = PitNightAtmosphere.PlanetAddress,
+            ["cloudTextureAddress"] = PitNightAtmosphere.CloudAddress
         });
         string target = Path.Combine("BuildStaging", "Catalogs", "Mods", ModFolder);
         Directory.CreateDirectory(target);
@@ -532,12 +553,12 @@ public static class PitPrototypeBuilder
                 if (Vector3.Dot(edge.transform.forward, Vector3.up) < .9f)
                     throw new Exception("Support blade cutting edge does not face upward.");
         }
-        if (physicalBladeTests != 2241) throw new Exception("Expected 288 support blades and 1953 floor blades.");
+        if (physicalBladeTests != expectedBladeCount) throw new Exception("Hazard count differs from generated blades: " + physicalBladeTests + " / " + expectedBladeCount);
         foreach (float side in new[] { -1f, 1f }) foreach (float z in new[] { -2.8f, 2.8f })
             if (!Physics.Raycast(new Vector3(side * 13.5f, .7f, z), Vector3.right * side, 1.2f, 1))
                 throw new Exception("Missing half wall beside bridge entrance.");
         int floorSamples = 0;
-        for (int x = -21; x <= 21; x++) foreach (float z in new[] { -1.2f, 0, 1.2f })
+        for (int x = -13; x <= 13; x++) foreach (float z in new[] { -1.2f, 0, 1.2f })
         {
             RaycastHit hit;
             if (!Physics.Raycast(new Vector3(x, .25f, z), Vector3.down, out hit, .5f, 1, QueryTriggerInteraction.Ignore)
@@ -549,7 +570,7 @@ public static class PitPrototypeBuilder
             Vector3.right, out obstruction, 27, 1, QueryTriggerInteraction.Ignore))
             throw new Exception("Bridge walking capsule obstructed by " + obstruction.collider.name);
         File.WriteAllText(Path.Combine(source, "work", "scene-validation.json"), new JObject {
-            ["levelCount"] = 1, ["playerSpawners"] = 1, ["enemySpawners"] = 3,
+            ["levelCount"] = 1, ["playerSpawners"] = 1, ["enemySpawners"] = 6,
             ["bridgeLengthMetres"] = 28, ["bridgeWidthMetres"] = BridgeWidth,
             ["spikeSpacingMetres"] = SpikeSpacing,
             ["piercingDamagers"] = Object.FindObjectsOfType<Damager>().Count(d => d.damagerID == "PropSpike"),
@@ -574,14 +595,18 @@ public static class PitPrototypeBuilder
     {
         var camera = new GameObject("Temporary preview camera").AddComponent<Camera>();
         camera.transform.position = position;
-        camera.transform.LookAt(target);
+        camera.transform.rotation=Quaternion.LookRotation(target-position,Mathf.Abs(Vector3.Dot((target-position).normalized,Vector3.up))>.98f?Vector3.forward:Vector3.up);
         camera.fieldOfView = 65;
-        camera.farClipPlane = 250;
+        camera.farClipPlane = 600;
         camera.clearFlags = CameraClearFlags.Skybox;
         camera.backgroundColor = new Color(.50f, .68f, .88f);
         var rt = new RenderTexture(1440, 900, 24);
         camera.targetTexture = rt;
-        camera.Render();
+        var originalSky = RenderSettings.skybox;
+        var previewSky = PitNightAtmosphere.PreviewSky(originalSky);
+        RenderSettings.skybox = previewSky;
+        try { camera.Render(); }
+        finally { RenderSettings.skybox = originalSky; Object.DestroyImmediate(previewSky); }
         var previous = RenderTexture.active;
         RenderTexture.active = rt;
         var image = new Texture2D(1440, 900, TextureFormat.RGB24, false);
@@ -723,6 +748,7 @@ public static class PitPrototypeBuilder
 
     static void AddPiercingBlade(ColliderGroup group, Vector3 position, Quaternion rotation, float length, float depth)
     {
+        expectedBladeCount++;
         var physical = new GameObject("Piercing sword collider");
         // PhysicObject ignores characters in B&S. These are solid environment
         // hazards, so use the layer shared by the bridge and platform geometry.
@@ -780,7 +806,25 @@ public static class PitPrototypeBuilder
     {
         var existing = AssetDatabase.LoadMainAssetAtPath(path);
         if (existing == null) AssetDatabase.CreateAsset(asset, path);
-        else EditorUtility.CopySerialized(asset, existing);
+        else if(asset is Mesh incoming && existing is Mesh mesh)
+        {
+            // Updating serialized Mesh fields alone can leave Unity's existing
+            // native/GPU buffers stale when a procedural asset changes shape.
+            // Refill through Mesh APIs and explicitly refresh its render data.
+            mesh.Clear(false);mesh.indexFormat=incoming.indexFormat;
+            mesh.vertices=incoming.vertices;mesh.normals=incoming.normals;
+            if(incoming.tangents.Length>0)mesh.tangents=incoming.tangents;
+            if(incoming.colors.Length>0)mesh.colors=incoming.colors;
+            for(int channel=0;channel<8;channel++)
+            {
+                var uv=new List<Vector4>();incoming.GetUVs(channel,uv);
+                if(uv.Count>0)mesh.SetUVs(channel,uv);
+            }
+            mesh.subMeshCount=incoming.subMeshCount;
+            for(int i=0;i<incoming.subMeshCount;i++)mesh.SetIndices(incoming.GetIndices(i),incoming.GetTopology(i),i,false);
+            mesh.bounds=incoming.bounds;mesh.UploadMeshData(false);EditorUtility.SetDirty(mesh);
+        }
+        else { EditorUtility.CopySerialized(asset, existing); EditorUtility.SetDirty(existing); }
     }
 
     static void CopyTree(string from, string to)

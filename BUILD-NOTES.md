@@ -1,23 +1,19 @@
-# Prototype 0.7.0 build record
+# Prototype 0.12.0 build record
 
-Built November 1, 2026 with Unity 2021.3.38f1 and BasSDK revision 6399bc9ab04a31b29faebef41aa88a611d40273c.
+Built with Unity 2021.3.38f1 and BasSDK revision 6399bc9ab04a31b29faebef41aa88a611d40273c.
 
-## Root cause and correction
+## Reported seam corrections
 
-The 0.6 playtest still had NPC/player pass-through. Its preserved work/v0.6-player.log reports active initialized hazard handlers but no HAZARD_CONTACT records. Inspection of ProjectSettings/DynamicsManager.asset shows the PhysicObject layer excludes all relevant character layers. The generator incorrectly used that layer for blade colliders. Shape raycasts had passed while bypassing object-to-object collision filtering.
+Viewing-room floor meshes retain full corner closures but omit the exterior side faces buried in the continuous buttress walls. This removes coplanar floor/wall faces without leaving openings at the portal corners. Mountain passage floors end at x=±24.5, matching the enlarged stair landing; landing walking collision uses the same outer edge. Threshold guards return into the passage walls while leaving 1.5 m clear and avoiding the stair walking line.
 
-All 2,241 hazard mesh colliders now use Default. No global collision matrix changes were made. The runtime module logs actual in-game layer-pair settings per hazard group. Existing native piercing/cutting setup, 28m bridge, equal spans, half walls, katana geometry and fallback zone are retained.
+Each flared column and its arch reveal now form one closed mesh. The exterior opening and inner reveal use identical boundary samples, replacing independent nonlinear clipping and a separately approximated inner arch. Edge incidence is checked after Unity mesh import: every geometric edge belongs to two triangles. Bottom faces are buried 5 cm below the pit floor; upper faces meet the established capital.
 
-## Dynamic regression
+The dungeon descent has a solid 40 cm-deep underside. Its retaining cheeks follow the 32-degree ramp down to x=29.75, then remain level beneath the threshold. Each cheek extends 50 cm below the walking surface. This closes the wedge-shaped gap left by the earlier gentler retaining-wall slope.
 
-Source/Unity/Editor/PitHazardCollisionRegression.cs simulates the actual katana collision mesh against moving sphere proxies. Old PhysicObject versus Ragdoll produces zero velocity change. Default versus each of Ragdoll, Avatar, NPC and PlayerLocomotion produces a collision response (approximately 1.94m/s velocity change from the initial 2m/s fall). The test checks the old failure and four corrected cases, rather than relying on raycasts.
+## Verification
 
-The editor scene must contain no pre-existing dynamic bodies. All map bodies are kinematic. The test uses temporary bodies far above the map, runs 120 steps at 1/120s, deletes them and restores Physics.autoSimulation. Results are in work/hazard-collision-regression.json. It does not test native game damage, joints or high-speed ragdoll behavior.
+The checks include both directions of all stair flights and galleries (114 navigation routes), four moving CharacterController journeys without jumping or step assistance, 992 stair standing-clearance samples and 245 lower-passage samples. Targeted seam checks cover 36 outside floor-band points including corners, 24 threshold floor points, 88,218 closed column mesh edges and 14 retaining-wall foot points. The 2.4 m dungeon-underpass clearance, native shader fog and dynamic blade-layer regressions remain enabled, along with all 2,776 physical blade raycasts.
 
-The builder also rejects any hazard layer that ignores a character category. Runtime HAZARD_LAYER logs verify the actual game settings after initialization, without altering global rules.
+Rendered previews cover floor bands, threshold guards, column reveals and retaining-wall feet. Runtime compilation and official Windows bundle export pass. The low-resolution prototype lighting bake still reports UV overlap on some masonry faces. Moving-headset shimmer, native NPC crowding and performance remain playtest checks.
 
-## Verification and limits
-
-Official SDK Windows build, runtime compilation, dynamic collision regression, all blade shape/layer checks, navigation, floor samples, walking capsule and desktop fog regression pass. Temporary regression objects are absent from the packaged scene. The packaged DLL matches the current runtime source build and has no editor assembly references.
-
-Damage, native penetration, corpse retention and performance still require a headset test. Physical contact is the first behavior to confirm. No game-directory installation or Git commit was performed. Unity remains open.
+Bridge, atmosphere, spike field and working native impalement settings retain the previous layout. No game installation, Git commit or push is performed. Unity remains open.

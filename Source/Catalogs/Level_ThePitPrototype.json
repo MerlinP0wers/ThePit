@@ -6,7 +6,7 @@
   "version": 3,
   "groupPath": "Modded Arenas",
   "name": "The Pit - Prototype",
-  "description": "Daylight evaluation: 3m bridge, dense spikes and experimental impalement. Books are on the starting platform.",
+  "description": "Moonlit Pit: bridge arena, spiral stairs, traversable spike corridor and underground chamber.",
   "descriptionLocalizationId": "",
   "sceneAddress": "MaxP0wers.ThePit.Level.Prototype",
   "sceneVariants": null,
@@ -37,7 +37,9 @@
           "cleanerRate": 5.0
         },
         {
-          "$type": "ThePit.PitLightingModule, ThePit.Runtime"
+          "$type": "ThePit.PitLightingModule, ThePit.Runtime",
+          "planetTextureAddress": "Assets/Private/Bas-Assets-dev/Vfx/VFX_Assets/Textures/Planets/jovian_render_1_fm.png",
+          "cloudTextureAddress": "Assets/Private/Bas-Assets-dev/Vfx/VFX_Assets/Textures/Generic/clouds_mask_03.tga"
         }
       ],
       "availableOptions": []
