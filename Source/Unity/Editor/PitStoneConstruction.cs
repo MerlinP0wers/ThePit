@@ -17,12 +17,13 @@ public static partial class PitPrototypeBuilder
         else t.AddRange(new[]{n,n+2,n+1,n,n+3,n+2});
     }
 
-    static GameObject SolidStone(string name,Vector3[] p,bool collision=true,Material material=null)
+    static GameObject SolidStone(string name,Vector3[] p,bool collision=true,Material material=null,bool includeTop=true)
     {
         var v=new List<Vector3>();var t=new List<int>();Vector3 centre=Vector3.zero;
         foreach(var a in p)centre+=a/p.Length;
         foreach(var q in new[]{new[]{0,1,2,3},new[]{4,5,6,7},new[]{0,4,5,1},new[]{1,5,6,2},new[]{2,6,7,3},new[]{3,7,4,0}})
         {
+            if(!includeTop && q[0]==4)continue;
             Vector3 face=(p[q[0]]+p[q[1]]+p[q[2]]+p[q[3]])*.25f;
             StoneQuad(v,t,p[q[0]],p[q[1]],p[q[2]],p[q[3]],face-centre);
         }
@@ -66,7 +67,15 @@ public static partial class PitPrototypeBuilder
             Vector3 low=a+dir*(i*tread),high=a+dir*((i+1)*tread);
             float previous=Mathf.Lerp(from.y,to.y,i/(float)count),top=Mathf.Lerp(from.y,to.y,(i+1f)/count);
             float bottom0=previous-.45f,bottom1=top-.45f;
-            StoneQuad(v,t,at(low+inner,top),at(high+inner,top),at(high+outer,top),at(low+outer,top),Vector3.up);
+            // Let the chamber floor supply the portions of the final tread
+            // at the same elevation. The right tread still overhangs the ramp.
+            if(i<count-1 || to.y!=LowerY)
+                StoneQuad(v,t,at(low+inner,top),at(high+inner,top),at(high+outer,top),at(low+outer,top),Vector3.up);
+            else if(cx>0)
+            {
+                var floorEdge=Vector3.right*(25.75f-a.x);
+                StoneQuad(v,t,at(low+inner,top),at(high+inner,top),at(high+floorEdge,top),at(low+floorEdge,top),Vector3.up);
+            }
             StoneQuad(v,t,at(low+inner,top),at(low+outer,top),at(low+outer,previous),at(low+inner,previous),dir);
             StoneQuad(v,t,at(low+inner,bottom0),at(high+inner,bottom1),at(high+inner,top),at(low+inner,top),-outward);
             StoneQuad(v,t,at(low+outer,bottom0),at(low+outer,top),at(high+outer,top),at(high+outer,bottom1),outward);
@@ -84,7 +93,11 @@ public static partial class PitPrototypeBuilder
         StoneQuad(underside,undersideIndices,a+inner-Vector3.up*.45f,b+inner-Vector3.up*.45f,b+outer-Vector3.up*.45f,a+outer-Vector3.up*.45f,Vector3.down);
         stairCollisionVertices.AddRange(undersideIndices.Select(index=>underside[index]));
 
+        // The corner pier owns the inner quarter-metre square. Keep the two
+        // sloping guards out of it without shortening the treads or walking mesh.
         Vector3 in0=a-outward*.75f,in1=b-outward*.75f;
+        if (Mathf.Abs(from.z) > 1f) in0 += dir*.25f;
+        if (Mathf.Abs(to.z) > 1f) in1 -= dir*.25f;
         Vector3 w=-outward*.25f;
         SolidStone("Sloping stair parapet "+id,new[]{in0-Vector3.up*.22f,in1-Vector3.up*.22f,in1+w-Vector3.up*.22f,in0+w-Vector3.up*.22f,
             in0+Vector3.up,in1+Vector3.up,in1+w+Vector3.up,in0+w+Vector3.up});
@@ -95,7 +108,8 @@ public static partial class PitPrototypeBuilder
         Vector3 outward=new Vector3(Mathf.Sign(p.x-cx),0,0);
         bool corner=Mathf.Abs(p.z)>1;
         Vector3 shift=outward*.05f+(corner?Vector3.forward*Mathf.Sign(p.z)*.05f:Vector3.zero);
-        var landing=Cube("Wall-embedded stone landing "+cx+"/"+i,p+shift-Vector3.up*.225f,new Vector3(1.6f,.45f,corner?1.6f:1.5f),stone);
+        var landing=Cube("Wall-embedded stone landing "+cx+"/"+i,p+shift-Vector3.up*.225f,new Vector3(1.6f,.45f,corner?1.6f:1.5f),
+            cx<0 && i==6 ? landingStoneSample : stone);
         Object.DestroyImmediate(landing.GetComponent<Collider>());
         float zHalf=corner?.8f:.75f;
         AddWalkQuad(p+shift+new Vector3(-.8f,0,-zHalf),p+shift+new Vector3(-.8f,0,zHalf),p+shift+new Vector3(.8f,0,-zHalf),p+shift+new Vector3(.8f,0,zHalf));
@@ -108,7 +122,8 @@ public static partial class PitPrototypeBuilder
             Cube("Gallery threshold guard return",p+outward*1.05f+Vector3.forward*side*.875f+Vector3.up*.5f,new Vector3(.6f,1f,.25f),stone);
             // Turn the guard into the passage wall, leaving 1.5m clear between
             // both sides and keeping the actual stair walking line unobstructed.
-            Cube("Gallery guard wall tie",p+outward*1.35f+Vector3.forward*side*1.1125f+Vector3.up*.5f,new Vector3(.25f,1f,.725f),stone);
+            // The return spans |z|=.75–1. The tie begins at its outside edge.
+            Cube("Gallery guard wall tie",p+outward*1.35f+Vector3.forward*side*1.2375f+Vector3.up*.5f,new Vector3(.25f,1f,.475f),stone);
         }
         for(int k=0;k<3;k++)
         {
@@ -117,6 +132,42 @@ public static partial class PitPrototypeBuilder
             if(corner)support+=Vector3.forward*Mathf.Sign(p.z)*.1f;
             Cube("Landing masonry corbel",support,new Vector3(projection,.22f,corner?1.6f:1.5f),trim);
         }
+    }
+
+    static readonly Vector3[] DungeonStairRoute = {
+        new Vector3(25.4f,-14,0), new Vector3(27.75f,-15.25f,0), new Vector3(30.4f,-16.5f,0)
+    };
+
+    static void BuildDungeonStairs()
+    {
+        const int count=16;
+        // The visible stair is solid masonry. A separate walking plane follows
+        // the tread centers so neither direction needs a jump or step assist.
+        var vertices=new List<Vector3>();
+        var triangles=new List<int>();
+        const float side=1.51f;
+        float previousY=DungeonFloorHeight(25.75f);
+        for(int i=0;i<count;i++)
+        {
+            float a=25.75f+4f*i/count, b=25.75f+4f*(i+1)/count;
+            float y=DungeonFloorHeight((a+b)*.5f);
+            StoneQuad(vertices,triangles,new Vector3(a,y,-side),new Vector3(a,y,side),
+                new Vector3(b,y,side),new Vector3(b,y,-side),Vector3.up);
+            StoneQuad(vertices,triangles,new Vector3(a,previousY,-side),new Vector3(a,previousY,side),
+                new Vector3(a,y,side),new Vector3(a,y,-side),Vector3.right);
+            previousY=y;
+        }
+        const float end=29.75f;
+        float endY=DungeonFloorHeight(end);
+        StoneQuad(vertices,triangles,new Vector3(end,previousY,-side),new Vector3(end,previousY,side),
+            new Vector3(end,endY,side),new Vector3(end,endY,-side),Vector3.right);
+        MeshObject("Dungeon stone stair treads",vertices,triangles,stone,false);
+        var walking=SolidStone("Dungeon stair walking collision",new[]{
+            new Vector3(25.75f,-14.4f,-1.5f),new Vector3(25.75f,-14.4f,1.5f),
+            new Vector3(end,-16.9f,1.5f),new Vector3(end,-16.9f,-1.5f),
+            new Vector3(25.75f,-14,-1.5f),new Vector3(25.75f,-14,1.5f),
+            new Vector3(end,endY,1.5f),new Vector3(end,endY,-1.5f)});
+        Object.DestroyImmediate(walking.GetComponent<MeshRenderer>());
     }
 
     static void BuildDungeonUnderpass()
@@ -154,7 +205,7 @@ public static partial class PitPrototypeBuilder
                 float ha=MountainHeight(side*22.6f,a,0)+.12f,hb=MountainHeight(side*22.6f,b,0)+.12f;
                 float oa=MountainHeight(outer,a,.04f)+.12f,ob=MountainHeight(outer,b,.04f)+.12f;
                 SolidStone("Rock over entrance portal",new[]{new Vector3(inner,2.76f,a),new Vector3(outer,2.76f,a),new Vector3(outer,2.76f,b),new Vector3(inner,2.76f,b),
-                    new Vector3(inner,ha,a),new Vector3(outer,oa,a),new Vector3(outer,ob,b),new Vector3(inner,hb,b)},true,trim)
+                    new Vector3(inner,ha,a),new Vector3(outer,oa,a),new Vector3(outer,ob,b),new Vector3(inner,hb,b)},true,cliffStoneSample)
                     .AddComponent<UnityEngine.AI.NavMeshModifier>().ignoreFromBuild=true;
             }
         }

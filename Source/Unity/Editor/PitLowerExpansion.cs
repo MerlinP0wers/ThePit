@@ -35,6 +35,7 @@ public static partial class PitPrototypeBuilder
             RenderPreview(new Vector3(-25.35f,-5.35f,0),new Vector3(-28,-3.6f,2.4f),"stone-stair-underside.png");
             RenderPreview(new Vector3(-18,5,0),new Vector3(-23,4,0),"sealed-upper-portal.png");
             RenderPreview(new Vector3(0,1.7f,-2),new Vector3(0,-19,-90),"valley-mist.png");
+            RenderMaterialSamples();
             var mist=Object.FindObjectsOfType<MeshRenderer>().Where(m=>m.name.StartsWith("Local valley mist ")).ToArray();
             foreach(var m in mist)m.enabled=false;
             try {RenderPreview(new Vector3(0,1.7f,-2),new Vector3(0,-19,-90),"valley-without-mist.png");}
@@ -66,7 +67,11 @@ public static partial class PitPrototypeBuilder
         foreach(float y in new[]{-3.5f,-7,-10.5f})
             BuildViewingFloor(cx,y);
         foreach(float z in new[]{-4.225f,4.225f})
-            Cube("Buttress stone side",P(cx,0,-7.15f,z),new Vector3(6.9f,13.7f,.55f),trim);
+        {
+            // The upper room gets its own wall finish at the existing floor joint.
+            Cube("Buttress stone side",P(cx,0,-8.75f,z),new Vector3(6.9f,10.5f,.55f),trim);
+            Cube("Buttress stone side",P(cx,0,-1.9f,z),new Vector3(6.9f,3.2f,.55f),trim);
+        }
         foreach(float floor in new[]{-14f,-10.5f,-7f,-3.5f})
         {
             if(floor==LowerY)
@@ -88,12 +93,13 @@ public static partial class PitPrototypeBuilder
         BuildTowerPassage(cx,0);
         foreach(float z in new[]{-4.25f,4.25f})
         {
-            Cube("Platform parapet",new Vector3(cx,.6f,z),new Vector3(8,1.2f,.5f),stone);
+            // The entrance jamb owns the exterior corner beyond local x=3.45.
+            Cube("Platform parapet",P(cx,-.275f,.6f,z),new Vector3(7.45f,1.2f,.5f),stone);
             Cube("Guardian pedestal",P(cx,-3.3f,.55f,z),new Vector3(1.2f,1.1f,1.2f),trim);
             Cube("Obelisk base",P(cx,2.6f,1.1f,z),new Vector3(.8f,2.2f,.8f),stone);
         }
-        foreach(float z in new[]{-2.875f,2.875f})
-            Cube("Bridge entrance half wall",P(cx,-3.75f,.6f,z),new Vector3(.5f,1.2f,2.75f),stone);
+        foreach(float z in new[]{-2.75f,2.75f})
+            Cube("Bridge entrance half wall",P(cx,-3.75f,.6f,z),new Vector3(.5f,1.2f,2.5f),stone);
     }
 
     static void RectWindow(float cx,float floor,float sill,float openingHeight,float openingWidth)
@@ -125,13 +131,14 @@ public static partial class PitPrototypeBuilder
         else
         {
             Cube("Mountain lower landing",new Vector3(24.875f,-14.2f,0),new Vector3(1.75f,.4f,9),stone);
-            foreach(float z in new[]{-3f,3f})Cube("Mountain lower floor wing",new Vector3(28.875f,-14.2f,z),new Vector3(6.25f,.4f,3),stone);
-            SolidStone("Mountain dungeon descent",new[]{new Vector3(25.75f,-14.4f,-1.5f),new Vector3(25.75f,-14.4f,1.5f),new Vector3(29.75f,-16.9f,1.5f),new Vector3(29.75f,-16.9f,-1.5f),new Vector3(25.75f,-14,-1.5f),new Vector3(25.75f,-14,1.5f),new Vector3(29.75f,-16.5f,1.5f),new Vector3(29.75f,-16.5f,-1.5f)});
+            // The retaining cheeks own the visible sides and caps of the descent.
+            foreach(float z in new[]{-3.15f,3.15f})Cube("Mountain lower floor wing",new Vector3(28.875f,-14.2f,z),new Vector3(6.25f,.4f,2.7f),stone);
+            BuildDungeonStairs();
         }
         if(cx>0) {Cube("Dungeon arch threshold",new Vector3(30.875f,-16.7f,0),new Vector3(2.25f,.4f,3),stone);BuildDungeonUnderpass();}
         foreach(float z in new[]{-4.225f,4.225f})Cube("Mountain stair outer wall",P(cx,0,-5.5f,z),new Vector3(6.9f,17,.55f),trim);
         if(cx<0)Cube("Mountain stair far wall",P(cx,3.725f,-5.5f,0),new Vector3(.55f,17,9),trim);
-        else ArchWall("Dungeon stair exit",P(cx,3.725f,-16.5f,0),outward,9,19.5f,.55f,2.6f,3.1f);
+        else ArchWall("Dungeon stair exit",P(cx,3.725f,-16.5f,0),outward,9,19.5f,.55f,2.6f,3.1f,splitHeader:true);
         foreach(float y in new[]{-14f,-10.5f,-7f,-3.5f,0})
             ArchWall("Stair gallery portal",P(cx,-3.725f,y,0),-outward,9,y==0?3:3.2f,.55f,2.2f,2.75f);
         foreach(float y in new[]{-10.5f,-7f,-3.5f,0f})foreach(float z in new[]{-2.8f,2.8f})
@@ -221,13 +228,14 @@ public static partial class PitPrototypeBuilder
         int firstChild=architecture.childCount;
         // Level four-metre approach beyond the lowered stair underpass.
         // The generated chamber is translated with its floor to y=-16.5.
-        var floor=new List<Vector3>{new Vector3(22,-15,-1.5f),new Vector3(22,-15,1.5f),
-            new Vector3(26,-15,-1.5f),new Vector3(26,-15,1.5f)};
+        var floor=new List<Vector3>{new Vector3(22,-15,-1.6f),new Vector3(22,-15,1.6f),
+            new Vector3(26,-15,-1.6f),new Vector3(26,-15,1.6f)};
         MeshObject("Descending mountain passage",floor,new List<int>{0,1,2,1,3,2},stone,true);
-        foreach(float z in new[]{-1.8f,1.8f})
+        foreach(float z in new[]{-1.85f,1.85f})
             Cube("Approach heavy wall",new Vector3(24,-12.3f,z),new Vector3(4,5.4f,.6f),stone);
-        foreach(float x in new[]{22.5f,25.8f})
-            ArchWall("Gothic approach arch",new Vector3(x,-15,0),Vector3.right,4.2f,5.4f,.5f,3,4.3f);
+        ArchWall("Gothic approach arch",new Vector3(22.5f,-15,0),Vector3.right,4.2f,5.4f,.5f,3,4.3f);
+        // Both jambs end at the chamber portal's front plane (x = 26).
+        ArchWall("Gothic approach arch",new Vector3(25.75f,-15,0),Vector3.right,4.2f,5.4f,.5f,3,4.3f);
         Cube("Approach ceiling",new Vector3(24,-9.65f,0),new Vector3(4.5f,.5f,4.2f),trim);
         // 8 x 8 clear floor, walls outside its bounds, spring height 3.7 m and
         // a pointed ridge ceiling reaching 5.8 m.
@@ -252,34 +260,6 @@ public static partial class PitPrototypeBuilder
         for(int i=firstChild;i<architecture.childCount;i++)architecture.GetChild(i).position+=new Vector3(10,-1.5f,0);
     }
 
-    static void AddArenaHazards(List<Transform> roots)
-    {
-        var group=CreatePiercingGroup("Dungeon wall blade hazards"); roots.Add(group.transform);
-        var instances=new List<CombineInstance>();
-        Action<Vector3,Vector3> add=(p,dir)=>{
-            p+=new Vector3(10,-1.5f,0);
-            Quaternion q=Quaternion.FromToRotation(Vector3.up,dir);
-            var spike=Spike(p,dir,.85f);
-            instances.Add(new CombineInstance{mesh=spikeMesh,transform=spike.transform.localToWorldMatrix});
-            AddPiercingBlade(group,p,q,.85f,.6f);Object.DestroyImmediate(spike);
-        };
-        foreach(float z in new[]{-3.97f,3.97f})
-            for(int i=0;i<9;i++) foreach(float y in new[]{-13.7f,-12.8f})
-            {
-                // Keep the entrance third and a rear recess clear.
-                float x=28.5f+i*.55f;
-                if(x>31.4f && x<32.7f)continue;
-                add(new Vector3(x,y,z),new Vector3(0,.12f,-Mathf.Sign(z)).normalized);
-            }
-        for(int i=0;i<9;i++) foreach(float y in new[]{-13.7f,-12.8f})
-            add(new Vector3(34.47f,y,-2.5f+i*.625f),new Vector3(-1,.12f,0).normalized);
-        var mesh=new Mesh{name="DungeonWallBlades"};mesh.CombineMeshes(instances.ToArray());
-        SaveAsset(mesh,Root+"/Generated/DungeonWallBlades.asset");
-        var visual=new GameObject("Dungeon wall blades",typeof(MeshFilter),typeof(MeshRenderer));visual.transform.SetParent(architecture);
-        visual.GetComponent<MeshFilter>().sharedMesh=AssetDatabase.LoadAssetAtPath<Mesh>(Root+"/Generated/DungeonWallBlades.asset");
-        visual.GetComponent<MeshRenderer>().sharedMaterial=iron;
-    }
-
     static void ConfigureLowerBooks()
     {
         var waves=new GameObject("LowerWaveSpawner").AddComponent<WaveSpawner>();
@@ -298,34 +278,19 @@ public static partial class PitPrototypeBuilder
     static void ConfigureLowerLights()
     {
         var points=new List<Vector3>();
-        foreach(float x in new[]{-11f,-3.5f,3.5f,11f})
-            AddDungeonLamp(new Vector3(x,-10.6f,1.8f),new Color(.5f,.65f,1),1.8f,9);
-        foreach(var nodes in stairRoutes)for(int i=1;i<nodes.Length;i+=3)
-            AddDungeonLamp(nodes[i]+Vector3.up*2.5f,new Color(1,.65f,.32f),1.8f,6);
-        foreach(float x in new[]{-18f,18f}) AddDungeonLamp(new Vector3(x,-11.3f,0),new Color(1,.65f,.32f),2.5f,8);
-        foreach(var p in new[]{new Vector3(34,-12.8f,0),new Vector3(38,-12.9f,-3),new Vector3(43,-12.9f,3)})
-            AddDungeonLamp(p,new Color(1,.62f,.28f),3.3f,10);
+        PlaceWallTorches();
         for(float x=-13;x<=13;x+=2)foreach(float y in new[]{-13.4f,-11.8f})points.Add(new Vector3(x,y,0));
         points.AddRange(lowerProbePoints);
         var probes=new GameObject("Lower level light probes").AddComponent<LightProbeGroup>();probes.transform.SetParent(architecture);probes.probePositions=points.ToArray();
     }
-    static void AddDungeonLamp(Vector3 p,Color color,float intensity,float range)
-    {
-        var l=new GameObject("Lower masonry lamp").AddComponent<Light>();l.transform.SetParent(architecture);l.transform.position=p;
-        l.type=LightType.Point;l.color=color;l.intensity=intensity;l.range=range;l.shadows=LightShadows.None;l.lightmapBakeType=LightmapBakeType.Mixed;
-        // A small emissive stone inset makes the illumination source visible.
-        var m=MakeMaterial("DungeonLamp",Shader.Find("Universal Render Pipeline/Unlit"),new Color(1,.7f,.38f)*2,0);
-        var fixture=Cube("Lamp iron socket",p,new Vector3(.24f,.18f,.24f),iron);
-        Cube("Lamp luminous inset",p+Vector3.down*.12f,new Vector3(.16f,.12f,.16f),m);
-    }
-
     // Solid arched wall with an actual hole: no overlaid doorway hiding a box.
     // Horizontal W crosses the wall, D follows its normal. Curved spandrels are
     // extruded closed prisms, also providing collision in the deep reveals.
-    static void ArchWall(string name,Vector3 origin,Vector3 normal,float span,float height,float depth,float opening,float crown)
+    static void ArchWall(string name,Vector3 origin,Vector3 normal,float span,float height,float depth,float opening,float crown,bool splitHeader=false)
     {
         Vector3 w=Vector3.Cross(Vector3.up,normal).normalized;
         float half=opening*.5f,spring=crown-half;
+        float archHeight=splitHeader ? crown+.15f : height;
         var vertices=new List<Vector3>();var triangles=new List<int>();
         Action<Vector2[]> prism=poly=>{
             int start=vertices.Count,n=poly.Length;
@@ -333,14 +298,19 @@ public static partial class PitPrototypeBuilder
             for(int i=1;i<n-1;i++){triangles.AddRange(new[]{start,start+i+1,start+i,start+n,start+n+i,start+n+i+1});}
             for(int i=0;i<n;i++){int j=(i+1)%n;triangles.AddRange(new[]{start+i,start+j,start+n+i,start+j,start+n+j,start+n+i});}
         };
-        prism(new[]{new Vector2(-span*.5f,0),new Vector2(-half,0),new Vector2(-half,height),new Vector2(-span*.5f,height)});
-        prism(new[]{new Vector2(half,0),new Vector2(span*.5f,0),new Vector2(span*.5f,height),new Vector2(half,height)});
+        prism(new[]{new Vector2(-span*.5f,0),new Vector2(-half,0),new Vector2(-half,archHeight),new Vector2(-span*.5f,archHeight)});
+        prism(new[]{new Vector2(half,0),new Vector2(span*.5f,0),new Vector2(span*.5f,archHeight),new Vector2(half,archHeight)});
+        // The buttress wall above the doorway is a single plane rather than
+        // a collection of full-height arch segments with separate lightmap UVs.
+        if(splitHeader)
+            prism(new[]{new Vector2(-span*.5f,archHeight),new Vector2(span*.5f,archHeight),
+                new Vector2(span*.5f,height),new Vector2(-span*.5f,height)});
         const int segments=16;
         for(int i=0;i<segments;i++)
         {
             float a=Mathf.PI-i*Mathf.PI/segments,b=Mathf.PI-(i+1)*Mathf.PI/segments;
             float x1=Mathf.Cos(a)*half,x2=Mathf.Cos(b)*half,y1=spring+Mathf.Sin(a)*half,y2=spring+Mathf.Sin(b)*half;
-            prism(new[]{new Vector2(x1,y1),new Vector2(x2,y2),new Vector2(x2,height),new Vector2(x1,height)});
+            prism(new[]{new Vector2(x1,y1),new Vector2(x2,y2),new Vector2(x2,archHeight),new Vector2(x1,archHeight)});
         }
         // Keep broad masonry faces flat. Averaging a narrow segment's front,
         // back and reveal normals makes the whole arch look like striped fins.
@@ -348,7 +318,7 @@ public static partial class PitPrototypeBuilder
         MeshObject(name,flat,Enumerable.Range(0,flat.Count).ToList(),stone,true);
     }
 
-    static GameObject MeshObject(string name,List<Vector3> vertices,List<int> triangles,Material material,bool collision)
+    static GameObject MeshObject(string name,List<Vector3> vertices,List<int> triangles,Material material,bool collision,List<Vector2> surfaceUvs=null)
     {
         if(name=="Pointed stone vault")
         {
@@ -361,7 +331,7 @@ public static partial class PitPrototypeBuilder
         if(vertices.Any(v=>float.IsNaN(v.x)||float.IsNaN(v.y)||float.IsNaN(v.z)||float.IsInfinity(v.x)||float.IsInfinity(v.y)||float.IsInfinity(v.z)))
             throw new Exception("Invalid mesh vertex: "+name);
         var mesh=new Mesh{name=name,indexFormat=IndexFormat.UInt32};mesh.SetVertices(vertices);mesh.SetTriangles(triangles,0);
-        mesh.SetUVs(0,vertices.Select(v=>new Vector2(v.x+v.y,v.z+v.y)*.3f).ToList());mesh.RecalculateNormals();mesh.RecalculateBounds();
+        mesh.SetUVs(0,surfaceUvs??vertices.Select(v=>new Vector2(v.x+v.y,v.z+v.y)*.3f).ToList());mesh.RecalculateNormals();mesh.RecalculateBounds();
         Unwrapping.GenerateSecondaryUVSet(mesh);
         if(mesh.normals.Any(v=>float.IsNaN(v.x)||float.IsNaN(v.y)||float.IsNaN(v.z))
             ||mesh.uv2.Any(v=>float.IsNaN(v.x)||float.IsNaN(v.y)))throw new Exception("Invalid mesh lighting channels: "+name);
@@ -409,8 +379,9 @@ public static partial class PitPrototypeBuilder
         // Reverse if the chosen perimeter winding produces downward normals.
         if(Vector3.Cross(v[count]-v[0],v[1]-v[0]).y<0)
             for(int i=0;i<tris.Count;i+=3){int swap=tris[i+1];tris[i+1]=tris[i+2];tris[i+2]=swap;}
-        MeshObject("Joined mountain and chasm terrain",v,tris,trim,true).AddComponent<NavMeshModifier>().ignoreFromBuild=true;
-        var skirt=new List<Vector3>();var indices=new List<int>();
+        var terrainUvs=v.Select(p=>new Vector2(p.x,p.z)/8).ToList();
+        MeshObject("Joined mountain and chasm terrain",v,tris,cliffStoneSample,true,terrainUvs).AddComponent<NavMeshModifier>().ignoreFromBuild=true;
+        var skirt=new List<Vector3>();var indices=new List<int>();var cliffUvs=new List<Vector2>();
         for(int i=0;i<count;i++)
         {
             Vector2 a=perimeter[i],b=perimeter[(i+1)%count];
@@ -429,11 +400,13 @@ public static partial class PitPrototypeBuilder
             for(int row=0;row<6;row++)
             {
                 int n=skirt.Count;float lo=row/6f,hi=(row+1)/6f;
-                skirt.AddRange(new[]{cliffPoint(a,lo),cliffPoint(b,lo),cliffPoint(a,hi),cliffPoint(b,hi)});
+                var panel=new[]{cliffPoint(a,lo),cliffPoint(b,lo),cliffPoint(a,hi),cliffPoint(b,hi)};
+                skirt.AddRange(panel);
+                cliffUvs.AddRange(panel.Select(p=>new Vector2(doorSide?p.z:p.x,p.y)/8));
                 indices.AddRange(new[]{n,n+1,n+2,n+1,n+3,n+2});
             }
         }
-        MeshObject("Mountain cliff foundations",skirt,indices,trim,true).AddComponent<NavMeshModifier>().ignoreFromBuild=true;
+        MeshObject("Mountain cliff foundations",skirt,indices,cliffStoneSample,true,cliffUvs).AddComponent<NavMeshModifier>().ignoreFromBuild=true;
         foreach(float x in new[]{-62f,62f})InvisibleBoundary(new Vector3(x,25,0),new Vector3(1,110,94));
         foreach(float z in new[]{-46f,46f})InvisibleBoundary(new Vector3(0,25,z),new Vector3(126,110,1));
     }
@@ -478,6 +451,8 @@ public static partial class PitPrototypeBuilder
         }
         check(new Vector3(-13,LowerY,0),new Vector3(13,LowerY,0),"entire lower corridor");
         check(new Vector3(-18,LowerY,0),new Vector3(40,-16.5f,0),"books to underground chamber");
+        check(DungeonStairRoute[0],DungeonStairRoute[2],"stair dungeon down");
+        check(DungeonStairRoute[2],DungeonStairRoute[0],"stair dungeon up");
         foreach(var wave in Object.FindObjectsOfType<WaveSpawner>())foreach(var spawn in wave.spawns)
             check(spawn.position,new Vector3(wave.name=="LowerWaveSpawner"?-18:-18,wave.name=="LowerWaveSpawner"?LowerY:0,0),wave.name+" spawn "+spawn.position);
         // Check actual standing capsules along every tread/landing, independent

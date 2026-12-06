@@ -11,7 +11,8 @@ New-Item -ItemType Directory -Path $workPath -Force | Out-Null
 $output = Join-Path $workPath 'ThePit.Runtime.dll'
 $response = @('-target:library', '-langversion:9', '-nostdlib+', '-optimize+', ('-out:"{0}"' -f $output))
 $response += @(Get-ChildItem -LiteralPath $managed -Filter '*.dll' -File | ForEach-Object { '-r:"{0}"' -f $_.FullName })
-$response += ('"{0}"' -f (Join-Path $repoPath 'Source/Runtime/PitLightingModule.cs'))
+$response += @(Get-ChildItem -LiteralPath (Join-Path $repoPath 'Source/Runtime') -Filter '*.cs' -File |
+    Sort-Object Name | ForEach-Object { '"{0}"' -f $_.FullName })
 $responsePath = Join-Path $workPath 'runtime-compile.rsp'
 [IO.File]::WriteAllLines($responsePath, $response)
 $arguments = ('"{0}" @"{1}"' -f $compiler, $responsePath)

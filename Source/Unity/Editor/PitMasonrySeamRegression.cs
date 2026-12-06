@@ -49,8 +49,31 @@ public static partial class PitPrototypeBuilder
                 throw new Exception("Gap at descent retaining wall foot: "+p);
             cheeks++;
         }
+        int rampWallFaces=0;
+        foreach(float x in new[]{26.2f,27f,28.5f,29.4f})foreach(float side in new[]{-1f,1f})
+        {
+            var p=new Vector3(x,-14.12f,0);
+            var facesAtEdge=Physics.RaycastAll(p,Vector3.forward*side,1.53f,1,QueryTriggerInteraction.Ignore)
+                .Where(h=>Mathf.Abs(h.point.z-side*1.5f)<.005f).ToArray();
+            if(facesAtEdge.Length!=1 || facesAtEdge[0].collider.name!="Dungeon descent retaining cheek")
+                throw new Exception("Ramp retaining face overlaps or is missing at "+p+" side "+side+": "+string.Join(", ",facesAtEdge.Select(h=>h.collider.name+" at "+h.point.ToString("F4"))));
+            rampWallFaces++;
+        }
+        int chamberPortalFaces=0;
+        foreach(float side in new[]{-1f,1f})
+        foreach(float x in new[]{35.9f,36.025f,36.15f})
+        foreach(float y in new[]{-16.3f,-15.2f,-14.1f})
+        {
+            var point=new Vector3(x,y,0);
+            var facesAtJamb=Physics.RaycastAll(point,Vector3.forward*side,1.53f,1,QueryTriggerInteraction.Ignore)
+                .Where(h=>Mathf.Abs(h.point.z-side*1.5f)<.005f).ToArray();
+            if(facesAtJamb.Length!=1)
+                throw new Exception("Expected one chamber doorway jamb at "+point+" side "+side+": "+
+                    string.Join(", ",facesAtJamb.Select(h=>h.collider.name)));
+            chamberPortalFaces++;
+        }
         File.WriteAllText(Path.Combine(source,"work","masonry-seam-validation.json"),new JObject{
-            ["buttressBandFaces"]=faces,["thresholdFloorSamples"]=thresholds,["closedColumnMeshEdges"]=edges,["rampCheekFootSamples"]=cheeks
+            ["buttressBandFaces"]=faces,["thresholdFloorSamples"]=thresholds,["closedColumnMeshEdges"]=edges,["rampCheekFootSamples"]=cheeks,["stairWallFaces"]=rampWallFaces,["chamberPortalFaces"]=chamberPortalFaces
         }.ToString());
     }
 }

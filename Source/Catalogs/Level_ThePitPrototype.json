@@ -39,7 +39,23 @@
         {
           "$type": "ThePit.PitLightingModule, ThePit.Runtime",
           "planetTextureAddress": "Assets/Private/Bas-Assets-dev/Vfx/VFX_Assets/Textures/Planets/jovian_render_1_fm.png",
-          "cloudTextureAddress": "Assets/Private/Bas-Assets-dev/Vfx/VFX_Assets/Textures/Generic/clouds_mask_03.tga"
+          "cloudTextureAddress": "Assets/Private/Bas-Assets-dev/Vfx/VFX_Assets/Textures/Generic/clouds_mask_03.tga",
+          "stoneTextureAddresses": [
+            "Assets/Private/Bas-Assets/Levels/_A_Ranger/_Shared/Materials/Stone/Surface/Sources/Cutstone_Generic/Cutstone_Generic_DefaultMaterial_BaseMap.png",
+            "Assets/Private/Bas-Assets-dev/Levels/_A_Ranger/_Shared/Prefabs/Dalgarian/_Tileable Materials/_Sources/Chipped_Rocky_Surface/Chipped_Rocky_Surface_BaseMap.png",
+            "Greenland_Cliff_Tiled_BaseMap",
+            "Assets/Private/Bas-Assets/Levels/_A_Ranger/Edited_Assets/Lordenfel/Source/Textures/T_Wall_01_Albedo_02.png",
+            "Assets/Private/Bas-Assets-dev/Levels/_A_Ranger/_Shared/Materials/Stone/Pavement/Medieval_Courtyard_Flagstone_02_DirtyEdges/medieval_courtyard_flagstone_dirty_c.png",
+            "Assets/Private/Bas-Assets/Levels/_A_Ranger/_Shared/Materials/Stone/Surface/Sources/Cutstone_Generic/Cutstone_Generic_DefaultMaterial_BaseMap.png",
+            "Lightingprops_01_C"
+          ],
+          "arenaPanelMaterialAddress": "Assets/Repos/Bas-Assets/Levels/Prefabs/Interactable/Traps/Sources/MetalSpikeTrap.mat",
+          "torchPrefabAddress": "Bas.Item.Misc.Torch",
+          "torchFireAddresses": [
+            "Assets/Repos/Bas-Assets/Vfx/VFX_Assets/Materials/Fire/vfx_fireball_02_flipbook_mv.mat",
+            "Assets/Private/Bas-Assets-dev/Vfx/VFX_Assets/Textures/Fire/fireball_02_flipbook.tga",
+            "Assets/Repos/Bas-Assets/Vfx/VFX_Assets/Textures/Fire/fireball_02_flipbook_mv.tga"
+          ]
         }
       ],
       "availableOptions": []

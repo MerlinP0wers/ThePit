@@ -22,7 +22,7 @@ public static partial class PitPrototypeBuilder
     const string ScenePath = Root + "/Generated/PitPrototype.unity";
     const string SceneAddress = "MaxP0wers.ThePit.Level.Prototype";
     const string ModFolder = "ThePitPrototype";
-    const string Version = "0.12.0";
+    const string Version = "0.19.0";
     const float BridgeWidth = 3f;
     const float SpikeSpacing = 2f / 3f;
     static Transform architecture;
@@ -66,6 +66,7 @@ public static partial class PitPrototypeBuilder
             AssetDatabase.Refresh();
             Debug.Log("THEPIT: generating scene");
             PitNightAtmosphere.ResolveNativeAssets(source);
+            ReadNativeProps();
             GenerateScene();
             PitNightAtmosphere.ReleasePreviewAssets();
             PitFogRegression.Run(source);
@@ -146,11 +147,13 @@ public static partial class PitPrototypeBuilder
         SaveAsset(texture, Root + "/Generated/StoneGrain.asset");
         stone.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Generated/StoneGrain.asset"));
         stone.SetTextureScale("_BaseMap", new Vector2(3, 3));
+        CreateMaterialSamples(shader);
 
         // Slabs are visual only: one continuous collider avoids internal seam contacts.
         for (int i = 0; i < 14; i++)
         {
-            var slab = Cube("Bridge slab " + (i + 1), new Vector3(-13 + 2 * i, -.5f, 0), new Vector3(2.005f, 1, BridgeWidth), stone);
+            var slab = Cube("Bridge slab " + (i + 1), new Vector3(-13 + 2 * i, -.5f, 0), new Vector3(2f, 1, BridgeWidth), bridgeStoneSample);
+            if (i % 2 == 1) slab.transform.rotation = Quaternion.Euler(0, 180, 0);
             Object.DestroyImmediate(slab.GetComponent<Collider>());
             Cube("Slab front fascia", new Vector3(-13 + 2 * i, -.78f, -BridgeWidth / 2 - .05f), new Vector3(1.94f, .35f, .10f), trim);
             Cube("Slab back fascia", new Vector3(-13 + 2 * i, -.78f, BridgeWidth / 2 + .05f), new Vector3(1.94f, .35f, .10f), trim);
@@ -241,6 +244,8 @@ public static partial class PitPrototypeBuilder
         zone.despawnItem = true;
         zone.despawnNPC = true;
         zone.despawnDelay = 30;
+        ApplyMasonryFinishes();
+        ValidateGalleryGuardSeams();
         foreach (Transform t in architecture.GetComponentsInChildren<Transform>())
             GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.NavigationStatic | StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.OccluderStatic);
         foreach (MeshRenderer renderer in architecture.GetComponentsInChildren<MeshRenderer>())
@@ -308,6 +313,7 @@ public static partial class PitPrototypeBuilder
         RenderPreview(new Vector3(-23.8f,-1.9f,-.1f),new Vector3(-25.7f,-3.7f,0),"gallery-threshold.png");
         RenderPreview(new Vector3(-2.5f,-12.5f,-1),new Vector3(.3f,-12,0),"joined-column-arch.png");
         RenderPreview(new Vector3(29,-15,.7f),new Vector3(31,-16.2f,1.5f),"ramp-retaining-foot.png");
+        RenderMaterialSamples();
         Debug.Log("THEPIT: scene validated; navigation path crosses bridge");
     }
 
@@ -507,7 +513,11 @@ public static partial class PitPrototypeBuilder
         }, new JObject {
             ["$type"] = "ThePit.PitLightingModule, ThePit.Runtime",
             ["planetTextureAddress"] = PitNightAtmosphere.PlanetAddress,
-            ["cloudTextureAddress"] = PitNightAtmosphere.CloudAddress
+            ["cloudTextureAddress"] = PitNightAtmosphere.CloudAddress,
+            ["stoneTextureAddresses"] = new JArray(PitNightAtmosphere.StoneAddresses),
+            ["arenaPanelMaterialAddress"] = PitNightAtmosphere.ArenaPanelMaterialAddress,
+            ["torchPrefabAddress"] = PitNightAtmosphere.TorchPrefabAddress,
+            ["torchFireAddresses"] = new JArray(PitNightAtmosphere.TorchFireAddresses)
         });
         string target = Path.Combine("BuildStaging", "Catalogs", "Mods", ModFolder);
         Directory.CreateDirectory(target);
@@ -531,6 +541,7 @@ public static partial class PitPrototypeBuilder
                 throw new Exception("Missing script on " + component.name);
         if (Object.FindObjectsOfType<Camera>().Length != 0) throw new Exception("A development camera was left in the scene.");
         Physics.SyncTransforms();
+        ValidateArenaPanels();
         int physicalBladeTests = 0;
         foreach (var group in Object.FindObjectsOfType<ColliderGroup>().Where(g => g.colliderGroupId == "PropSpikes"))
         {

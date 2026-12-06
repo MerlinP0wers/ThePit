@@ -13,10 +13,21 @@ namespace ThePit
 {
     // Runtime diagnostic, scoped to this level. It logs before changing lighting,
     // then enforces valid distant linear fog after level initialization finishes.
-    public sealed class PitLightingModule : LevelModule
+    public sealed partial class PitLightingModule : LevelModule
     {
         public string planetTextureAddress;
         public string cloudTextureAddress;
+        public string[] stoneTextureAddresses;
+        public string arenaPanelMaterialAddress;
+        AsyncOperationHandle<Material> arenaPanelMaterialHandle;
+        readonly Dictionary<Renderer, Material> originalPanelMaterials = new Dictionary<Renderer, Material>();
+        static readonly string[] StoneSampleNames = {
+            "PitCutstone", "PitChippedStone", "PitCliffRock", "PitOutpostWall", "PitFlagstone", "PitInteriorCutstone", "PitWallTorchAtlas"
+        };
+        readonly List<AsyncOperationHandle<Texture2D>> stoneHandles = new List<AsyncOperationHandle<Texture2D>>();
+        readonly Dictionary<Renderer,Material[]> originalStoneMaterials = new Dictionary<Renderer,Material[]>();
+        readonly List<Material> ownedStoneMaterials = new List<Material>();
+        bool stoneLoadingStarted, unloaded;
         Material originalSky, ownedSky;
         AsyncOperationHandle<Texture2D> planetHandle, cloudHandle;
         bool originalFog;
@@ -63,6 +74,71 @@ namespace ThePit
                 }
                 else Debug.LogWarning("TPLIGHT SKY native cloud mask unavailable; clouds omitted");
             }
+            yield return LoadArenaPanelMaterial();
+            yield return LoadStoneSamples();
+            yield return LoadTorchFlames();
+        }
+
+        IEnumerator LoadArenaPanelMaterial()
+        {
+            if (string.IsNullOrEmpty(arenaPanelMaterialAddress)) yield break;
+            arenaPanelMaterialHandle = Addressables.LoadAssetAsync<Material>(arenaPanelMaterialAddress);
+            yield return arenaPanelMaterialHandle;
+            if (unloaded) yield break;
+            if (arenaPanelMaterialHandle.Status != AsyncOperationStatus.Succeeded || arenaPanelMaterialHandle.Result == null)
+            {
+                Debug.LogWarning("THEPIT could not load the native Arena panel material.");
+                yield break;
+            }
+            foreach (var root in level.gameObject.scene.GetRootGameObjects())
+            foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (renderer.sharedMaterial?.name != "PitArenaSpikePanel") continue;
+                originalPanelMaterials.Add(renderer, renderer.sharedMaterial);
+                renderer.sharedMaterial = arenaPanelMaterialHandle.Result;
+            }
+            Debug.Log("THEPIT native Arena material applied to " + originalPanelMaterials.Count + " panels");
+        }
+
+        IEnumerator LoadStoneSamples()
+        {
+            if (stoneLoadingStarted || unloaded || stoneTextureAddresses == null) yield break;
+            stoneLoadingStarted = true;
+            var scene = level.gameObject.scene;
+            var renderers = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MeshRenderer>(true)).ToArray();
+            for (int i = 0; i < Math.Min(stoneTextureAddresses.Length, StoneSampleNames.Length); i++)
+            {
+                if (string.IsNullOrEmpty(stoneTextureAddresses[i])) continue;
+                string materialName = StoneSampleNames[i];
+                var targets = renderers.Where(renderer => renderer != null &&
+                    renderer.sharedMaterials.Any(material => material != null && material.name == materialName)).ToArray();
+                if (targets.Length == 0) continue;
+                var handle = Addressables.LoadAssetAsync<Texture2D>(stoneTextureAddresses[i]);
+                stoneHandles.Add(handle);
+                yield return handle;
+                if (unloaded) yield break;
+                if (handle.Status != AsyncOperationStatus.Succeeded || handle.Result == null)
+                {
+                    Debug.LogWarning("THEPIT material using fallback: " + materialName);
+                    continue;
+                }
+                var firstTarget = targets.FirstOrDefault(renderer => renderer != null);
+                if (firstTarget == null) continue;
+                var original = firstTarget.sharedMaterials.First(m => m != null && m.name == materialName);
+                var textured = new Material(original);
+                textured.SetTexture("_BaseMap", handle.Result);
+                ownedStoneMaterials.Add(textured);
+                foreach (var target in targets)
+                {
+                    if (target == null) continue;
+                    if (!originalStoneMaterials.ContainsKey(target)) originalStoneMaterials.Add(target, target.sharedMaterials);
+                    var slots = target.sharedMaterials;
+                    for (int slot = 0; slot < slots.Length; slot++)
+                        if (slots[slot] != null && slots[slot].name == materialName) slots[slot] = textured;
+                    target.sharedMaterials = slots;
+                }
+                Debug.Log("THEPIT material loaded: " + materialName);
+            }
         }
 
         public override void Update()
@@ -70,6 +146,7 @@ namespace ThePit
             // A delayed lighting-preset application may reassign the original
             // material. Retain this level's clone with its loaded native textures.
             if(ownedSky!=null && RenderSettings.skybox==originalSky) RenderSettings.skybox=ownedSky;
+            UpdateTorchFlames();
             if (stage == 0 || Time.unscaledTime < nextSample) return;
             if (stage == 1)
             {
@@ -116,6 +193,7 @@ namespace ThePit
                 Debug.LogError("TPLIGHT HAZARD_INIT missing native PropSpike/SwordSlash1H/PropSpikes data");
                 return;
             }
+            InitializeArenaPanels(spikeData, groupData);
             foreach (var group in UnityEngine.Object.FindObjectsOfType<ColliderGroup>().Where(g =>
                 g.gameObject.scene == level.gameObject.scene && g.colliderGroupId == "PropSpikes"))
             {
@@ -151,6 +229,38 @@ namespace ThePit
                 handler.OnCollisionStartEvent += OnHazardContact;
                 hazardHandlers.Add(handler);
                 Debug.Log($"TPLIGHT HAZARD_INIT group={group.name} priorData={hadData} priorActive={wasActive} tips={tips} edges={edges} loadedData={group.data?.id} handler={handler.active}/{handler.enabled}");
+            }
+        }
+
+        void InitializeArenaPanels(DamagerData spikeData, ColliderGroupData spikeGroup)
+        {
+            var metalGroup = Catalog.GetData<ColliderGroupData>("PropMetal", false);
+            var bluntData = Catalog.GetData<DamagerData>("PropBlunt", false);
+            foreach (var handler in UnityEngine.Object.FindObjectsOfType<CollisionHandler>().Where(h =>
+                h.gameObject.scene == level.gameObject.scene && h.name == "Arena metal spike panel"))
+            {
+                foreach (var group in handler.GetComponentsInChildren<ColliderGroup>())
+                {
+                    var data = group.colliderGroupId == "PropSpikes" ? spikeGroup : metalGroup;
+                    if (group.data == null && data != null) group.Load(data);
+                }
+                handler.SetMaxCollision(Catalog.gameData.maxObjectCollision);
+                handler.active = true;
+                handler.enabled = true;
+                handler.checkMinVelocity = false;
+                int spikes = 0;
+                foreach (var damager in handler.GetComponentsInChildren<Damager>())
+                {
+                    bool piercing = damager.damagerID == "PropSpike";
+                    var data = piercing ? spikeData : bluntData;
+                    if (data == null) continue;
+                    if (damager.data == null || damager.collisionHandler != handler) damager.Load(data, handler);
+                    // The mounted panel is stationary. A moving target provides the impact.
+                    if (piercing) { damager.data.minSelfVelocity = 0; spikes++; }
+                }
+                handler.OnCollisionStartEvent += OnHazardContact;
+                hazardHandlers.Add(handler);
+                Debug.Log("THEPIT Arena panel initialized with " + spikes + " piercing points");
             }
         }
 
@@ -198,6 +308,20 @@ namespace ThePit
 
         public override void OnUnload()
         {
+            unloaded = true;
+            UnloadTorchFlames();
+            foreach (var entry in originalPanelMaterials)
+                if (entry.Key != null) entry.Key.sharedMaterial = entry.Value;
+            originalPanelMaterials.Clear();
+            if (arenaPanelMaterialHandle.IsValid()) Addressables.Release(arenaPanelMaterialHandle);
+            foreach (var entry in originalStoneMaterials)
+                if (entry.Key != null) entry.Key.sharedMaterials = entry.Value;
+            originalStoneMaterials.Clear();
+            foreach (var material in ownedStoneMaterials) UnityEngine.Object.Destroy(material);
+            ownedStoneMaterials.Clear();
+            foreach (var handle in stoneHandles)
+                if (handle.IsValid()) Addressables.Release(handle);
+            stoneHandles.Clear();
             if(ownedSky!=null)
             {
                 if(RenderSettings.skybox==ownedSky) RenderSettings.skybox=originalSky;

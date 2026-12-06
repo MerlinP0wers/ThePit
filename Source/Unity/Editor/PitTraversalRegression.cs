@@ -17,7 +17,7 @@ public static partial class PitPrototypeBuilder
         controller.skinWidth=.02f;controller.stepOffset=0;controller.slopeLimit=35;controller.minMoveDistance=0;
         try
         {
-            foreach(var original in stairRoutes)foreach(bool uphill in new[]{false,true})
+            foreach(var original in stairRoutes.Concat(new[]{DungeonStairRoute}))foreach(bool uphill in new[]{false,true})
             {
                 var nodes=uphill?original.Reverse().ToArray():original;
                 controller.enabled=false;actor.transform.position=nodes[0]+Vector3.up*.04f;controller.enabled=true;Physics.SyncTransforms();
@@ -43,7 +43,7 @@ public static partial class PitPrototypeBuilder
         }
         finally{Object.DestroyImmediate(actor);}
         File.WriteAllText(Path.Combine(source,"work","walking-regression.json"),result.ToString());
-        Debug.Log("THEPIT walking regression passed: both mountain stairs up/down, no jumps or step assistance.");
+        Debug.Log("THEPIT walking regression passed: both mountain stairs and the dungeon stairs up/down, no jumps or step assistance.");
     }
 
     static void ValidateSingleSurfaces()

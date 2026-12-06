@@ -11,7 +11,10 @@ using Object = UnityEngine.Object;
 public static class PitNightAtmosphere
 {
     public static readonly Vector3 MoonDirection = Vector3.up;
-    public static string PlanetAddress, CloudAddress;
+    public static string PlanetAddress, CloudAddress, ArenaPanelMaterialAddress, TorchPrefabAddress;
+    public static string[] TorchFireAddresses { get; private set; }
+    public static string[] StoneAddresses { get; private set; }
+    public static Texture2D[] StonePreviews { get; private set; }
     static Texture2D planet, clouds;
     static readonly Dictionary<string,AssetBundle> previewBundles = new Dictionary<string,AssetBundle>();
 
@@ -23,6 +26,35 @@ public static class PitNightAtmosphere
         var locator=catalog.CreateLocator();
         PlanetAddress=Resolve(locator,folder,"/Textures/Planets/jovian_render_1_fm.png",out planet);
         CloudAddress=Resolve(locator,folder,"/Textures/Generic/clouds_mask_03.tga",out clouds);
+        string[] stoneSuffixes = {
+            "/Cutstone_Generic/Cutstone_Generic_DefaultMaterial_BaseMap.png",
+            "/Chipped_Rocky_Surface/Chipped_Rocky_Surface_BaseMap.png",
+            "/FTEP_CliffSurface/Greenland_Cliff_Tiled_BaseMap.png",
+            "/T_Wall_01_Albedo_02.png",
+            "/medieval_courtyard_flagstone_dirty_c.png"
+        };
+        StoneAddresses = new string[stoneSuffixes.Length+2];
+        StonePreviews = new Texture2D[StoneAddresses.Length];
+        for (int i = 0; i < stoneSuffixes.Length; i++)
+            StoneAddresses[i] = Resolve(locator, folder, stoneSuffixes[i], out StonePreviews[i], optional: true);
+        // The interior trim uses the same native cutstone with a lighter tint.
+        StoneAddresses[5] = StoneAddresses[0];
+        StonePreviews[5] = StonePreviews[0];
+        StoneAddresses[6] = Resolve(locator, folder, "/Lightingprops_01_C.png", out StonePreviews[6]);
+        ArenaPanelMaterialAddress = FindNativeAsset(locator, "/MetalSpikeTrap.mat").Key as string;
+        if (ArenaPanelMaterialAddress == null)
+            throw new InvalidOperationException("Arena spike panel material is missing from the installed game.");
+        Debug.Log("THEPIT native Arena panel material: " + ArenaPanelMaterialAddress);
+        TorchPrefabAddress = FindNativeAsset(locator, "/Item_Torch.prefab").Key as string;
+        TorchFireAddresses = new[] {
+            FindNativeAsset(locator, "/vfx_fireball_02_flipbook_mv.mat").Key as string,
+            FindNativeAsset(locator, "/fireball_02_flipbook.tga").Key as string,
+            FindNativeAsset(locator, "/fireball_02_flipbook_mv.tga").Key as string
+        };
+        if (TorchFireAddresses.Any(string.IsNullOrEmpty))
+            Debug.LogWarning("THEPIT character-selection flame assets missing; the animated fallback will be used.");
+        if (TorchPrefabAddress == null)
+            Debug.LogWarning("THEPIT native handheld torch prefab is missing.");
         File.WriteAllText(Path.Combine(source,"work","native-sky-assets.json"),new JObject {
             ["planetAddress"]=PlanetAddress,["cloudAddress"]=CloudAddress,
             ["planetPreviewLoaded"]=planet!=null,["cloudPreviewLoaded"]=clouds!=null,
@@ -30,12 +62,24 @@ public static class PitNightAtmosphere
         }.ToString());
     }
 
-    static string Resolve(ResourceLocationMap locator,string folder,string suffix,out Texture2D texture)
+    static KeyValuePair<object, IList<UnityEngine.ResourceManagement.ResourceLocations.IResourceLocation>>
+        FindNativeAsset(ResourceLocationMap locator, string suffix)
     {
-        var entry=locator.Locations.First(k=>k.Key is string && k.Value.Count==1
-            && k.Value.Any(l=>l.InternalId.EndsWith(suffix,StringComparison.OrdinalIgnoreCase)));
-        var location=entry.Value.First(l=>l.InternalId.EndsWith(suffix,StringComparison.OrdinalIgnoreCase));
+        return locator.Locations.FirstOrDefault(k => k.Key is string && k.Value.Count == 1
+            && k.Value[0].InternalId.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    static string Resolve(ResourceLocationMap locator,string folder,string suffix,out Texture2D texture,bool optional=false)
+    {
+        var entry=FindNativeAsset(locator, suffix);
         texture=null;
+        if (entry.Key == null)
+        {
+            if (!optional) throw new InvalidOperationException("Missing native asset: " + suffix);
+            Debug.LogWarning("THEPIT Native material texture unavailable: " + suffix);
+            return null;
+        }
+        var location=entry.Value.First(l=>l.InternalId.EndsWith(suffix,StringComparison.OrdinalIgnoreCase));
         try
         {
             var dependency=location.Dependencies.First(d=>d.InternalId.Contains(".bundle"));
@@ -46,7 +90,7 @@ public static class PitNightAtmosphere
                 if(bundle!=null) previewBundles.Add(filename,bundle);
             }
             if(bundle!=null) texture=bundle.LoadAsset<Texture2D>(location.InternalId);
-            Debug.Log("THEPIT native sky asset: "+entry.Key+"; editor preview="+(texture!=null));
+            Debug.Log("THEPIT native asset: "+suffix+" => "+entry.Key+"; editor preview="+(texture!=null));
         }
         catch(Exception e) { Debug.LogWarning("Native sky preview unavailable: "+e.Message); }
         // Require a key with exactly one location; broad labels are ambiguous.
@@ -64,7 +108,7 @@ public static class PitNightAtmosphere
     public static void ReleasePreviewAssets()
     {
         foreach(var bundle in previewBundles.Values) if(bundle!=null) bundle.Unload(true);
-        previewBundles.Clear(); planet=null;clouds=null;
+        previewBundles.Clear(); planet=null;clouds=null;StonePreviews=null;
     }
 
     public static void CreateMountains(string root,Transform parent)

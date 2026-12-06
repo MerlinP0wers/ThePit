@@ -1,3 +1,15 @@
+# Prototype 0.17.0 native prop setup
+
+The character-selection wall torch and the Arena metal spike panel are scene objects in the PC game. To regenerate the map from source, install UnityPy 1.25.4 in a Python 3.14 environment, then extract the two mesh slices and the Arena collision layout from your installed game:
+
+```powershell
+$gamePath = (Get-Content Tools/local.settings.json -Raw | ConvertFrom-Json).gamePath
+python Tools/Extract-NativeProps.py $gamePath work/native-props.json
+.\Tools\Build-Prototype.ps1 -PrepareOnly
+```
+
+Use **The Pit > Build Prototype** from the open BasSDK editor. The source game files are read locally. The torch atlas and Arena panel material load from the installed game at runtime. The mod uses its own lightweight flame and mixed light on the imported torch. The panels preserve the original five-by-five strike positions and collision layout with a fixed mount and stationary-hazard settings for this room.
+
 # Prototype 0.12.0 build record
 
 Built with Unity 2021.3.38f1 and BasSDK revision 6399bc9ab04a31b29faebef41aa88a611d40273c.
