@@ -5,7 +5,7 @@ A moonlit Blade & Sorcery sandbox map inspired by Mortal Kombat's Pit, with a na
 ## Compatibility and dependencies
 
 - Windows PCVR, intended for Blade & Sorcery 1.3.x–1.4.x.
-- Playtested on 1.3.2. Compatibility with 1.4.0 still needs verification.
+- Playtested on 1.3.2 and 1.4.0.
 - Uses the base game's assets. No additional mods are required.
 
 Current release is 0.20.0.
