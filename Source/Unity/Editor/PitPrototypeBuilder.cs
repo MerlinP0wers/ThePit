@@ -21,8 +21,8 @@ public static partial class PitPrototypeBuilder
     const string Root = "Assets/Personal/ThePit";
     const string ScenePath = Root + "/Generated/PitPrototype.unity";
     const string SceneAddress = "MaxP0wers.ThePit.Level.Prototype";
-    const string ModFolder = "ThePitPrototype";
-    const string Version = "0.19.0";
+    const string ModFolder = "ThePit";
+    const string Version = "0.20.0";
     const float BridgeWidth = 3f;
     const float SpikeSpacing = 2f / 3f;
     static Transform architecture;
@@ -50,7 +50,7 @@ public static partial class PitPrototypeBuilder
         field?.SetValue(null, settings);
     }
 
-    [MenuItem("The Pit/Build Prototype")]
+    [MenuItem("The Pit/Build Map")]
     public static void Build()
     {
         try
@@ -112,7 +112,7 @@ public static partial class PitPrototypeBuilder
         closedSpikeMesh = null;
         collisionBladeMeshes.Clear();
         expectedBladeCount = 0;
-        scene.name = "The Pit Prototype";
+        scene.name = "The Pit";
         var level = new GameObject("Level - The Pit").AddComponent<Level>();
         level.customReferences = new List<Level.CustomReference>();
         var spawn = new GameObject("PlayerSpawner").AddComponent<PlayerSpawner>();
@@ -484,7 +484,7 @@ public static partial class PitPrototypeBuilder
             AssetDatabase.CreateAsset(bundle, Root + "/ThePitPrototype.asset");
         }
         bundle.folderName = ModFolder;
-        bundle.modName = "The Pit - Prototype";
+        bundle.modName = "The Pit";
         bundle.modDescription = "Moonlit Pit with enclosed spiral stairs, a lower spike corridor and a mountain dungeon.";
         bundle.modAuthor = "MaxP0wers";
         bundle.modVersion = Version;
@@ -501,7 +501,7 @@ public static partial class PitPrototypeBuilder
         string path = Directory.GetFiles("BuildStaging/Catalogs/Default", "Level_Arena.json", SearchOption.AllDirectories).Single();
         JObject catalog = JObject.Parse(File.ReadAllText(path));
         catalog["id"] = "ThePitPrototype";
-        catalog["name"] = "The Pit - Prototype";
+        catalog["name"] = "The Pit";
         catalog["description"] = "Moonlit Pit: bridge arena, spiral stairs, traversable spike corridor and underground chamber.";
         catalog["descriptionLocalizationId"] = "";
         catalog["sceneAddress"] = SceneAddress;
@@ -521,8 +521,8 @@ public static partial class PitPrototypeBuilder
         });
         string target = Path.Combine("BuildStaging", "Catalogs", "Mods", ModFolder);
         Directory.CreateDirectory(target);
-        File.WriteAllText(Path.Combine(target, "Level_ThePitPrototype.json"), catalog.ToString());
-        File.WriteAllText(Path.Combine(source, "Source", "Catalogs", "Level_ThePitPrototype.json"), catalog.ToString());
+        File.WriteAllText(Path.Combine(target, "Level_ThePit.json"), catalog.ToString());
+        File.WriteAllText(Path.Combine(source, "Source", "Catalogs", "Level_ThePit.json"), catalog.ToString());
     }
 
     static void ValidateScene()

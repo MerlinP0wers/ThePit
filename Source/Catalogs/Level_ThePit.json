@@ -5,7 +5,7 @@
   "sensitiveFilterBehaviour": "Discard",
   "version": 3,
   "groupPath": "Modded Arenas",
-  "name": "The Pit - Prototype",
+  "name": "The Pit",
   "description": "Moonlit Pit: bridge arena, spiral stairs, traversable spike corridor and underground chamber.",
   "descriptionLocalizationId": "",
   "sceneAddress": "MaxP0wers.ThePit.Level.Prototype",
